@@ -176,7 +176,7 @@ const LANTERN = `<svg viewBox="0 0 90 210" aria-hidden="true"><defs><clipPath id
 <g class="mood m4"><path d="M29 88 l4 8 8 1 -6 6 2 8 -8 -4 -8 4 2 -8 -6 -6 8 -1Z M61 88 l4 8 8 1 -6 6 2 8 -8 -4 -8 4 2 -8 -6 -6 8 -1Z" fill="#ffe27a" stroke-width="4"/><path d="M25 122 Q45 162 65 122Z" fill="#fffaf0"/></g></g></svg>`;
 
 const build = S => { const el = hud(), lv = S.level, attack = S.kind === 'attack', train = S.noMeter, seq = i => `food${i + 1}`;
-  el.className = `k-${S.kind}${train ? ' nometer' : ''}${S.noClock ? ' noclock' : ''}${TF.opt.leftHand ? ' left' : ''}`; for (const k of ['touch', 'cine', 'over', 'ask', 'hinting', 'ban', 'cal', 'no2', 'kiaion', 'hint-l', 'talk-l', 'talk-on']) el['_c' + k] = undefined; W = TF.input.rect.width; Hh = TF.input.rect.height;
+  el.className = `k-${S.kind}${train ? ' nometer' : ''}${S.noClock ? ' noclock' : ''}${TF.opt.leftHand ? ' left' : ''}`; for (const k of ['touch', 'cine', 'over', 'ask', 'hinting', 'ban', 'cal', 'no2', 'kiaion', 'hint-l', 'hint-h', 'talk-l', 'talk-on']) el['_c' + k] = undefined; W = TF.input.rect.width; Hh = TF.input.rect.height;
   el.innerHTML = `
   <div class="h-kiai" aria-hidden="true"></div>
   <div class="h-top"><div class="h-tips"><span class="ico">${ic(attack ? 'star' : 'coin')}</span><b class="v">${attack ? '0' : '$0.00'}</b><div class="h-goal">${attack ? '<span class="nx"></span>' : [0, 1, 2].map(() => `<i class="st">${ic('star')}</i>`).join('') + '<span class="nx"></span>'}</div></div>
@@ -280,7 +280,7 @@ UI.safe = () => { const R = TF.input.rect, W = R.width, Hh = R.height, tc = touc
   let first = Hh, last = 0; for (const c of cards) if (c.el.offsetWidth) { const k = box(c.el); first = Math.min(first, k.t); last = Math.max(last, k.t); } if (last) s.cards = low ? Hh - 20 : tall ? last : first; el.style.setProperty('--sink', (last ? last - first : 0) + 'px'); for (const c of cards) cl(c.el, 'r2', tall && last > first + 8 && box(c.el).t > first + 8);
   if (tall && !cards.length) { const g = $('.tkey', el); if (g && g.offsetWidth) s.cards = Math.min(s.cards, box(g).t); }
   if (H.second && H.second.offsetWidth) { const k = box(H.second); if (tall || (k.r > W * .2 && k.l < W * .8)) s.cards = Math.min(s.cards, low ? Hh - 20 : k.t); }
-  let row = W; const f0 = $('.h-cards', el).firstElementChild; for (const e of [f0, H.second]) if (e && e.offsetWidth) row = Math.min(row, box(e).l); hintL = !low && !tall && !!f0 && row > 240; cl(el, 'hint-l', hintL); el.style.setProperty('--row', row.toFixed(0) + 'px');
+  let row = W; const f0 = $('.h-cards', el).firstElementChild; for (const e of [f0, H.second]) if (e && e.offsetWidth) row = Math.min(row, box(e).l); const side = !low && !tall && !!f0, room = G.S && G.S.kind === 'training'; /* the training room has its own panel at the left */ hintL = side && (row > 240 ? !room || Hh >= 600 : !room && Hh < (tc ? 700 : 820)); cl(el, 'hint-l', hintL); cl(el, 'hint-h', hintL && row <= 240); el.style.setProperty('--row', row.toFixed(0) + 'px');
   if (s.cards < Hh) s.b = Math.min(s.b, s.cards - (low ? 6 : tall ? 38 : tc ? 24 : 10) - (tall ? C((s.cards - 480) * .25, 0, 22) : 0)); el.style.setProperty('--gf', s.b.toFixed(0) + 'px'); return s; };
 UI.hud = { get on() { return on; }, hide: hideHud, say, call, yell };
 
