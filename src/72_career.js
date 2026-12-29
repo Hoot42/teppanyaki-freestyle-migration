@@ -100,7 +100,7 @@ const GO = {
   menu: (n, c) => g('menu', `Serve ${n} different foods`, c, r => Object.keys(r.foods).filter(f => r.foods[f] > 0 && (!TF.routines[f] || TF.routines[f].course === 'main')).length >= n),
   beat: (id, rx, n, text, c) => g(id, text, c, r => { let k = 0; const b = run(r).beats; for (const q in b) if (new RegExp(rx, 'i').test(q)) k += b[q]; return k >= n; }),
   tips: (n, c) => g('tips', `Take home $${n} in tips`, c, r => r.tips >= n),
-  peak: c => g('peak', 'Drive the crowd meter to the very top', c, r => run(r).peak >= 99)
+  peak: c => g('peak', 'Drive the Crowd lantern to the very top', c, r => run(r).peak >= 99)
 };
 
 /* =========================== venues and tables =========================== */
@@ -229,8 +229,8 @@ const ACH = [
   A('combo20', 'Flow State', 'Reach a 20-hit combo', 50, (p, r) => r.bestCombo >= 20),
   A('combo30', 'Do Not Blink', 'Reach a 30-hit combo', 120, (p, r) => r.bestCombo >= 30),
   A('streak30', 'Metronome', '30 perfect beats without a miss', 40, (p, r) => r.bestStreak >= 30),
-  A('peak', 'Standing Ovation', 'Fill the crowd meter to the top', 25, (p, r, q) => q.peak >= 99.5 && isShift(r)),
-  A('empty', 'Tough Room', 'Empty the crowd meter, then finish with a star anyway', 30, (p, r, q) => q.low <= .5 && r.stars >= 1 && isShift(r), true),
+  A('peak', 'Standing Ovation', 'Fill the Crowd lantern to the top', 25, (p, r, q) => q.peak >= 99.5 && isShift(r)),
+  A('empty', 'Tough Room', 'Empty the Crowd lantern, then finish with a star anyway', 30, (p, r, q) => q.low <= .5 && r.stars >= 1 && isShift(r), true),
   A('comeback', 'Never in Doubt', 'Drop below 10 on the Crowd lantern, then reach 90', 50, (p, r, q) => q.comeback),
   A('kiai6', 'Deep Breaths', 'Unleash Kiai 6 times in one shift', 40, (p, r) => r.kiai >= 6),
   A('dessert', 'Room for Dessert', 'Finish 10 dessert finales', 40, p => p.totals.desserts >= 10),

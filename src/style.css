@@ -486,4 +486,8 @@ html,body{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-selec
 .hint-h .h-hint{bottom:7.4rem;max-width:15.5rem}.hint-h .h-sub,.hint-h .h-sub.up{bottom:12.4rem}.hint-h .h-yell{translate:0 -3.4rem}.left.hint-h .h-hint,.left.hint-h .h-sub,.left.hint-h .h-sub.up{left:auto;right:1.2rem}@media (max-height:620px){.left.hint-h .h-hint,.left.hint-h .h-sub,.left.hint-h .h-sub.up{right:5.4rem}}      /* small windows: no room beside the cards, so above them, at the left edge */
 /* upright phones: while a guest speaks, the name of the trick makes room for the bubble, and the bubble lies on top */
 .h-talk{z-index:2}
-@media (max-width:640px) and (max-aspect-ratio:1/1){.h-call{transition:transform .15s}.talk-on .h-call{transform:translateY(-1.7rem)}}
+@media (max-width:640px) and (max-aspect-ratio:1/1){.h-call{transition:transform .15s}.talk-on .h-call{transform:translateY(-1.7rem)}.talk-on .stale{opacity:0}}
+/* sideways phones, last lesson: the chef's words stand where the name of the trick would be */
+@media (max-height:480px) and (min-aspect-ratio:5/4){#hud.k-tutorial .h-call{top:calc(var(--t) + 66px)}}
+#hud.over .h-als{visibility:hidden}
+@media (max-width:640px){.big #ui .seg button{font-size:1rem;padding-left:.55rem;padding-right:.55rem}}
