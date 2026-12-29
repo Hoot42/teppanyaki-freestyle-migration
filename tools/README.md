@@ -17,7 +17,7 @@ Needs: Node with `playwright` (and `eslint` for the name check), Python 3 (`Pill
 | `node tools/gallery.js index.html <tag> iphoneP,iphoneL all` | pictures of every menu and of play |
 | `node tools/checks/buttons.js index.html iphoneP new` | presses every button of every menu for real |
 | `node tools/layout/names.js iphoneP index.html <tag>` | every name and text the game can print: cut off, or on top of something? |
-| `bash tools/touch/suite.sh index.html <tag>` | a simulated thumb does lessons, food and tricks with real touch events |
+| `bash tools/touch/suite.sh index.html <tag>` | a simulated thumb does lessons, food and tricks with real touch events; three browsers at once, so run nothing beside it |
 
 `h.js` is the harness: `H.open(profile, {html, capture, opts, save})` gives a page. With `capture: true` the page has no loop of its own: `TF.debug.advance(seconds)` steps the game, `TF.debug.draw()` draws. Profiles: `iphoneP/L`, `sePortrait/seL`, `pixelP/L`, `smallP/L`, `ipadP/L`, `desk`, `deskBig`, `deskSmall`. Many checks also take a size such as `1280x720`, with `b` for bigger text and `l` for left-handed.
 
