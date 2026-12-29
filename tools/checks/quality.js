@@ -1,0 +1,14 @@
+/* the live controller: window grows and shrinks, scale changes, High / Auto / Low / Medium; drawing replaced by a stub so the machine counts as fast (or by a wait: slow) */
+const H = require('../h.js'); const [html = 'index.html', w0 = '1280', h0 = '720', q0 = 'auto'] = process.argv.slice(2); const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => { const s = await H.open({ viewport: { width: +w0, height: +h0 }, deviceScaleFactor: 1 }, { html, capture: false, opts: { quality: q0 }, init: `window.__stub=()=>{if(window.TF&&TF.gl&&TF.gl.render&&!TF.gl.__s){TF.gl.__s=1;window.BUSY=0;TF.gl.render=()=>{const t=performance.now()+BUSY;while(performance.now()<t);};}};const __i=setInterval(__stub,1);` }); const cdp = await s.c.newCDPSession(s.p);
+  const st = n => s.eval(n => { const R = TF.gl, c = document.getElementById('gl'), Q = R.Q || {}; return n.padEnd(46) + ` win ${innerWidth}x${innerHeight}@${devicePixelRatio} mode ${TF.opt.quality.padEnd(6)} extra ${R.extra} rung ${R.rung} now ${R.now} Q.rung ${Q.rung} s30 ${Q.steady30} canvas ${c.width}x${c.height} scene ${R.pw}x${R.ph} fps ${TF.gl.Q && Q.fps ? Q.fps.toFixed(0) : '-'}`; }, n).then(x => console.log(x));
+  const size = (w, h, d = 1) => cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: d, mobile: false });
+  const opt = q => s.eval(q => TF.setOpt('quality', q), q);
+  await wait(800); await st('start'); await wait(6000); await st('after 6 s'); 
+  await size(2560, 1440); await wait(500); await st('window 2560x1440'); await wait(6000); await st('6 s later');
+  await size(1280, 720); await wait(500); await st('window 1280x720'); await wait(6000); await st('6 s later');
+  await opt('high'); await wait(300); await st('High'); await opt('low'); await wait(300); await st('Low'); await opt('medium'); await wait(300); await st('Medium'); await opt('auto'); await wait(300); await st('Auto');
+  await size(1280, 720, 2); await wait(500); await st('scale 2'); await size(1280, 720, 1.25); await wait(500); await st('scale 1.25'); await size(3840, 2160, .5); await wait(500); await st('zoom 50 %'); await size(1280, 720, 1); await wait(500); await st('scale 1');
+  await size(1, 1, 1); await wait(300); await st('1x1'); await size(300, 60, 1); await wait(300); await st('300x60'); await size(1280, 720, 1); await wait(500); await st('back');
+  await opt('high'); await s.eval(() => { window.BUSY = 45; }); await wait(9000); await st('High on a slow machine, 9 s'); await opt('auto'); await wait(9000); await st('Auto on a slow machine, 9 s'); await s.eval(() => { window.BUSY = 0; }); await opt('high'); await wait(400); await st('High, fast again');
+  console.log('errors', s.errs, await s.eval(() => TF.errors.slice(0, 4))); await s.close(); H.done(); })().catch(e => { console.error(e); process.exit(1); });

@@ -1,0 +1,32 @@
+/* my own device model for the proposed quality controller (perf/autoq.js, identical in framed/). Differences to perf/simq.js:
+   - two kinds of browser: 'chrome' = callback stamps are screen refresh times; 'safari' = stamps are the moment the page's own thread starts the update, rounded to 1 ms (WebKit source: Page::updateRendering -> freezeNowTimestamp), a late page starts again at once
+   - GPUs that change their clock with the load (dvfs): the time one frame takes on the GPU stays near util * frame time whatever the rung
+   - an oracle: the best rung this device could hold for good */
+const fs = require('fs'), path = require('path'); /* the controller as it is, only with a counter on every place where it starts to listen */
+const src0 = fs.readFileSync(path.resolve(__dirname, process.env.AQ || '../perf/autoq.js'), 'utf8'); let k0 = 0; const src1 = src0.replace(/blank = 5;/g, () => 'blank = 5; if (o.lis) o.lis(' + (k0++) + ', T);'); if (k0 !== 3) throw new Error('listening places ' + k0);
+const M = { exports: null }; new Function('module', src1)(M); const AQ = M.exports; const GOAL = 1000 / 60;
+const LAD = { phone: { cost: [1, .89, .76, .68, .6], px: [1.6, 1.44, 1.28, 1.15, 1.02] }, pc: { cost: [1, .89, .73, .65, .57], px: [1, .9, .8, .72, .64] } };
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const run = (d, secs, seed = 1) => { const R = rng(seed * 7919 + 13), L = LAD[d.kind || 'phone'], P = 1000 / (d.hz || 60), log = [], frames = [], freezes = []; const lis = [0, 0, 0]; let now = 0, stamp = 0, free = 0, q = [], n = 0, lastDraw = 0, f = 1, tapped = !d.tap, listens = 0, wasBlank = false, off = 0, listenT = [];
+  const Q = AQ({ cost: L.cost, start: d.start || 0, free: (d.kind === 'pc'), lis: (k, T) => { lis[k]++; if (k < 2) listenT.push(+(now / 1000).toFixed(1)); }, set: (r, s, w) => log.push([+(now / 1000).toFixed(1), r, s ? 30 : 0, w]) }); Q.check(); let vs = 0, fen = -1; const gauss = () => { let s = 0; for (let i = 0; i < 6; i++) s += R(); return (s - 3) * 1.41; };
+  while (now < secs * 1000) { const cap = d.cap ? d.cap(now / 1000) : 0; const per = cap ? Math.max(P, cap) : P; /* when may the next callback start? */
+    const room = q.length >= (d.deep || 2) ? q[q.length - (d.deep || 2)] : 0; let start, st;
+    if (d.browser === 'safari') { const link = Math.max(vs + per); start = Math.max(link + Math.abs(gauss()) * (d.jit || .3), free, room); /* display link keeps ticking on its own grid */ vs = Math.max(link, Math.floor(start / P) * P); if (start - vs >= per) vs = Math.floor(start / P) * P; st = Math.round(start); }
+    else { let v = vs + per; const r = Math.max(free, room); if (r > v) { if (room > free) v = Math.ceil(room / P) * P; else v = Math.max(v, Math.floor(r / P) * P); } start = Math.max(v, free); vs = v; st = v; if (d.coarse) st = Math.floor(v / d.coarse) * d.coarse; }
+    now = start; const dt = st - stamp; stamp = st; if (!tapped && now > d.tap * 1000) { tapped = true; Q.check(); }
+    const draw = Q.tick(dt); const t = now / 1000, cBase = d.cpu ? d.cpu(t, R) : 5; const c = (draw ? cBase : cBase * (d.light || .35)) * (.92 + .16 * R()) + (d.hitch ? d.hitch(n, t, R) : 0); free = now + c;
+    q = q.filter(e => e > now); if (draw) { const work = d.gpu(t, R) * Math.pow(L.cost[Q.rung], d.skew || 1) * (.95 + .1 * R()); const frameT = Math.max(GOAL, now - lastDraw || GOAL); if (d.dvfs) { const want = Math.min(1, Math.max(d.fmin || .35, work / ((d.util || .8) * frameT))); f += (want - f) * (want > f ? .35 : .08); } const g = work / (d.dvfs ? f : 1), sub = now + c * .9, s0 = Math.max(now + c * .4, q.length ? q[q.length - 1] : 0), end = Math.max(sub, s0 + g); q.push(end); Q.done(c); if (fen < now && n % 12 === 0) { fen = end; Q.gpu(Math.max(.3, end - sub) + 1.2 * R()); }
+      if (lastDraw) { const gap = now - lastDraw; frames.push([t, gap, Q.rung, Q.steady30]); } lastDraw = now; n++; }
+    if (Q.why !== off) off = Q.why; }
+  const T = frames.filter(x => x[0] > Math.min(20, secs / 3)), sum = T.reduce((a, x) => a + x[1], 0); const share = L.cost.map((_, i) => T.filter(x => x[2] === i).reduce((a, x) => a + x[1], 0) / sum);
+  /* oracle: best rung whose GPU time (95th percentile over the run, full clock) and main thread fit the frame time that this device can hold at all */
+  return { rung: Q.rung, s30: Q.steady30, fps: 1000 * T.length / sum, share, avgpx: share.reduce((a, s, i) => a + s * L.px[i], 0), changes: log.length, log, lis, listenT, long: T.filter(x => x[1] > 70).length / (sum / 60000), px: L.px[Q.rung], frames: T, cad: Q.rhythm }; };
+module.exports = { run, LAD, GOAL, rng };
+if (require.main === module) { const f = (v, n = 1) => v.toFixed(n); const show = (n, r) => console.log(n.padEnd(66), `R${r.rung}${r.s30 ? '@30' : ''}  ${f(r.fps, 0)} fps  mean ${f(r.avgpx, 2)} px  changes ${r.changes}  listens ${r.lis[0]} (rhythm) + ${r.lis[1]} (slow?)  gaps>70ms ${f(r.long)}/min   ${r.log.slice(0, 9).map(e => e[0] + 's>R' + e[1] + (e[2] ? '@30' : '')).join(' ')}${r.log.length > 9 ? ' ...' : ''}`);
+  const S = 240, T = {
+    'sanity: 60 Hz, GPU 9 ms, chrome': { gpu: () => 9 }, 'sanity: same in safari': { browser: 'safari', gpu: () => 9 }, 'sanity: GPU 24 ms, chrome': { gpu: () => 24 }, 'sanity: GPU 24 ms, safari': { browser: 'safari', gpu: () => 24 },
+    '(a) safari, stamp jitter 2 ms': { browser: 'safari', jit: 2, gpu: () => 9 }, '(a) safari, stamp jitter 4 ms': { browser: 'safari', jit: 4, gpu: () => 9 }, '(a) safari, stamp jitter 6 ms': { browser: 'safari', jit: 6, gpu: () => 9 },
+    '(b) coarse clock 16.67 ms (privacy mode), 60 Hz': { gpu: () => 9, coarse: 1000 / 60 }, '(b) coarse clock 100 ms': { gpu: () => 9, coarse: 100 },
+    '(f) safari, main thread 15 ms': { browser: 'safari', cpu: () => 15, gpu: () => 8 }, '(f) safari, main thread 19 ms': { browser: 'safari', cpu: () => 19, gpu: () => 8 }, '(f) safari, main thread 22 ms': { browser: 'safari', cpu: () => 22, gpu: () => 8 }, '(f) safari, main thread 26 ms': { browser: 'safari', cpu: () => 26, gpu: () => 8 }, '(f) chrome, main thread 22 ms': { cpu: () => 22, gpu: () => 8 },
+    '(f) safari, main thread swings 9..19 ms': { browser: 'safari', cpu: (t, R) => 9 + 10 * R(), gpu: () => 8 }, '(f) safari, main thread swings 12..24 ms': { browser: 'safari', cpu: (t, R) => 12 + 12 * R(), gpu: () => 8 } };
+  for (const n in T) show(n, run(T[n], S)); }

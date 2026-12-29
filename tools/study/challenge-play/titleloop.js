@@ -1,0 +1,3 @@
+/* node titleloop.js <profiles> <pages> <ms after ready> : a picture of the running title shortly after loading */
+const L = require('./lib.js'); const [prs = 'iphoneP', pages = 'all,fix', ms = '1500'] = process.argv.slice(2);
+L.run(async () => { for (const pr of prs.split(',')) for (const pg of pages.split(',')) { const s = await L.open(pr, { html: pg, save: 'new', capture: false, scale: .3, opts: {} }); await s.p.waitForFunction(() => window.TF && TF.ready, null, { timeout: 40000 }).catch(() => 0); await s.wait(+ms); const b = [await s.eval(() => TF.post.bloom)]; const f = `shots/challenge-play/loop-${pg}-${pr}.png`; await s.shot(f); b.push(await s.eval(() => TF.post.bloom)); console.log(pr, pg, 'bloom', b, f, s.errs.slice(0, 2).join('')); await s.close(); } });

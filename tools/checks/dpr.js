@@ -1,0 +1,7 @@
+/* scaled Windows screens and a window dragged to another monitor: does the canvas always have exactly the screen's own pixels? node tools/checks/dpr.js html */
+const H = require('../h.js'); const html = process.argv[2] || 'index.html';
+(async () => { const s = await H.open({ viewport: { width: 1105, height: 640 }, deviceScaleFactor: 1.25 }, { html, capture: false, opts: { quality: 'high' } }); const cdp = await s.c.newCDPSession(s.p);
+  await s.eval(() => { window.RZ = 0; addEventListener('resize', () => RZ++); });
+  const st = async n => { await s.p.waitForTimeout(2600); console.log(n.padEnd(34), JSON.stringify(await s.eval(() => { const c = document.getElementById('gl'), r = c.getBoundingClientRect(), R = TF.gl; return { ratio: devicePixelRatio, canvas: [c.width, c.height], screen: [r.width * devicePixelRatio, r.height * devicePixelRatio].map(v => +v.toFixed(2)), scene: [R.pw, R.ph], resizeEvents: RZ, err: R.gl.getError() }; }))); };
+  await st('125 % scale'); for (const [n, w, h, d] of [['150 % scale, same window', 1105, 640, 1.5], ['100 %, same window', 1105, 640, 1], ['200 %, same window', 1105, 640, 2], ['175 %, other size', 1097, 617, 1.75]]) { await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: d, mobile: false }); await st(n); }
+  console.log('page errors', s.errs.length); await s.close(); H.done(); })().catch(e => { console.error(String(e).slice(0, 400)); process.exit(1); });

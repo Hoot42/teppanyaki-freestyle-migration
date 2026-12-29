@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Split the single published page into editable source files + a template. Usage: split.py page.html srcdir"""
 import re,sys,os
-page,out=sys.argv[1],sys.argv[2]
+page,out=sys.argv[1],sys.argv[2]; os.makedirs(out,exist_ok=True)
 t=open(page,encoding='utf-8',newline='').read()
 names=['00_core','10_geo','20_gl','30_verbs','40_game','50_set','51_guests','52_food','53_chef','54_fx','60_r_egg','61_r_onion','62_r_shrimp','63_r_steak','64_r_rice','65_r_quick','66_r_dessert','70_tricks','72_career','74_train','76_events','80_audio','85_ui','90_bot','99_main']
 body=t.index('<body>')

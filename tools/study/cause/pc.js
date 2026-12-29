@@ -1,0 +1,7 @@
+/* node tools/study/cause/pc.js [html] [tag] [profile] [level] [seconds] : the December 22 page on a computer, one moment at several steps of its old quality rule (R.govern exists only in that page) */
+const H = require('../../h.js'); const [html = 'orig/index.html', tag = 'pc', prof = 'desk', lv = 'alley3', secs = '21'] = process.argv.slice(2);
+(async () => { const s = await H.open(prof, { html }); const W = s.prof.viewport.width, h = s.prof.viewport.height;
+  const g = await s.eval(([W, h]) => { const R = TF.gl; R.auto = undefined; R.scale = 1; R.noGovern = false; R.resize(W, h); const log = [[0, R.level, R.scale, R.pw + 'x' + R.ph]]; let t = 0; while (t < 20) { t += 1 / 30; R.govern(1 / 30); const l = log[log.length - 1], k = R.pw + 'x' + R.ph; if (k !== l[3] || R.level !== l[1]) log.push([+t.toFixed(1), R.level, R.scale, k]); } return log; }, [W, h]); console.log(prof, W + 'x' + h, JSON.stringify(g));
+  await s.eval(([lv, n]) => { TF.gl.noGovern = true; TF.play(lv, { seed: 3 }); TF.bot.start(.9); TF.debug.advance(n); document.getElementById('hud').style.visibility = 'hidden'; }, [lv, +secs]);
+  for (const [l, c] of [[2, 1], [2, .8], [0, 1], [0, .55]]) { await s.eval(([l, c, W, h]) => { TF.gl.auto = l; TF.gl.scale = c; TF.gl.resize(W, h); TF.debug.draw(); TF.debug.draw(); }, [l, c, W, h]); await s.shot(`shots/${tag}-${prof}-L${l}-${c}.png`); }
+  await s.close(); H.done(); })();

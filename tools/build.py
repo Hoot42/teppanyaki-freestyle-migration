@@ -6,7 +6,8 @@ src=os.path.join(root,'src'); out=sys.argv[1] if len(sys.argv)>1 else os.path.jo
 rd=lambda f:open(os.path.join(src,f),encoding='utf-8',newline='').read()
 t=re.sub(r'@@([\w.]+)@@',lambda m:rd(m.group(1)),rd('page.html'))
 open(out,'w',encoding='utf-8',newline='').write(t); print(out,len(t.encode()))
-import subprocess,tempfile
+import subprocess,tempfile,shutil
+if not shutil.which('node'): print('no Node here: the page is written, but not checked'); sys.exit(0)
 bad=0
 for i,js in enumerate(re.findall(r'<script(?![^>]*\bsrc=)(?![^>]*type="(?:application|text)/(?:json|plain|x-)[^"]*")[^>]*>(.*?)</script>',t,re.S)):
     f=tempfile.NamedTemporaryFile('w',suffix='.js',delete=False,encoding='utf-8'); f.write(js); f.close()

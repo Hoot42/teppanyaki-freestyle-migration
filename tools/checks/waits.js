@@ -1,0 +1,8 @@
+/* how long a hiccup costs, and what the retries cost weak devices: node tools/checks/waits.js [source files with an AutoQuality, ...] */
+const { sim } = require('./simcmp.js'); const fs = require('fs');
+const load = f => { const src = fs.readFileSync(f, 'utf8'); const i0 = src.indexOf('const AutoQuality = o => {'), i1 = src.indexOf('\n};\n', i0) + 4; return new Function(src.slice(i0, i1) + ';return AutoQuality;')(); };
+const spans = (r, secs) => { let on = null; const s = []; for (const x of r.log) { if (x[2] && on === null) on = x[0]; if (!x[2] && on !== null) { s.push([on | 0, Math.round(x[0] - on)]); on = null; } } if (on !== null) s.push([on | 0, Math.round(secs - on) + '+']); return s; };
+const heat = () => { let hot = 0; return hot; };
+const dev = { 'phone 8 ms, main thread 30 ms for 5 s at 120 s': { g: () => 8, c: t => t > 120e3 && t < 125e3 ? 30 : 5 }, 'phone 8 ms, GPU 60 ms for 5 s at 120 s': { g: t => t > 120e3 && t < 125e3 ? 60 : 8, c: () => 5 }, 'main thread 24 ms always': { g: () => 5, c: () => 24 }, 'main thread 19 ms always': { g: () => 5, c: () => 19 }, 'GPU 33 ms always': { g: () => 33, c: () => 5 }, 'GPU 28 ms always': { g: () => 28, c: () => 5 } };
+const files = process.argv.length > 2 ? process.argv.slice(2) : [__dirname + '/../../src/20_gl.js'], A = files.map(load);
+for (const [n, d] of Object.entries(dev)) for (const hz of [60, 120]) files.forEach((f, k) => { const secs = 3600, r = sim(A[k], Object.assign({ hz, secs, ahead: 1, jit: .6, seed: 3 }, d)); console.log(n.padEnd(48), (hz + '').padStart(3), f.replace(/.*\//, '').padEnd(12), 'changes/h', String(r.changes).padStart(3), 'at 30 [from, for]:', JSON.stringify(spans(r, secs)).slice(0, 170)); });

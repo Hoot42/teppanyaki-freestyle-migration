@@ -1,0 +1,16 @@
+/* runs in the page. seeded randomness, per-frame stepping exactly like the real 60 fps loop (2 rule steps + one visual), HDR read-back of the finished light buffer before bloom */
+exports.SEED = () => { let a = 12345; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+exports.IN = () => { const R = TF.gl, gl = R.gl, cv = document.getElementById('gl'), cam = TF.cam; const X = window.X = {};
+  R.noGovern = true; let rec = null; const f0 = TF.flash; TF.flash = (...a) => { if (rec) rec.push(JSON.parse(JSON.stringify(a))); return f0(...a); };
+  X.play = (lv, seed, secs, skill = .9) => { TF.play(lv, { seed }); TF.bot.start(skill); TF.debug.advance(secs); X.post = JSON.parse(JSON.stringify(TF.post)); };
+  X.step = () => { TF.debug.advance(1 / 60); rec = []; TF.debug.draw(); X.keep = rec; rec = null; X.proj = new Float32Array(cam.proj); X.vp = new Float32Array(cam.vp); X.post = JSON.parse(JSON.stringify(TF.post)); };
+  /* same moment again, moved by a part of a pixel */
+  X.again = (jx = 0, jy = 0) => { const P = new Float32Array(X.proj); P[8] += jx * 2 / R.pw; P[9] += jy * 2 / R.ph; cam.proj = P; cam.vp = TF.m.mul(P, cam.view); X.keep.forEach(a => f0(...a)); const t = R.time; R.render(0); R.time = t; };
+  X.px = () => { const w = cv.width, h = cv.height, b = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return { w, h, b }; };
+  /* grab the resolved light buffer at the first draw of the bloom chain */
+  let want = false, got = null, fb = null; const da = gl.drawArrays; gl.drawArrays = function (m, f, n) { if (want && gl.getParameter(gl.CURRENT_PROGRAM) === R.pd.p) { want = false; gl.activeTexture(gl.TEXTURE0); const t = gl.getParameter(gl.TEXTURE_BINDING_2D), d = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), r = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); fb = fb || gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); const w = R.pw, h = R.ph; if (!got || got.d.length !== w * h * 4) got = { w, h, d: new Float32Array(w * h * 4) }; gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, got.d); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, r); } return da.call(gl, m, f, n); };
+  X.hdr = fn => { want = true; fn(); want = false; return got; };
+  /* count bad values: NaN, infinite, clearly negative, runaway (> lim) */
+  X.scan = (g, lim = 60) => { const d = g.d, n = d.length, o = { nan: 0, inf: 0, neg: 0, big: 0, max: 0, min: 0, at: [] }; for (let i = 0; i < n; i += 4) { let bad = 0; for (let c = 0; c < 3; c++) { const v = d[i + c]; if (v !== v) bad |= 1; else if (v === Infinity || v === -Infinity) bad |= 2; else { if (v < -.01) bad |= 4; if (v > lim) bad |= 8; if (v > o.max) o.max = v; if (v < o.min) o.min = v; } } if (bad) { if (bad & 1) o.nan++; if (bad & 2) o.inf++; if (bad & 4) o.neg++; if (bad & 8) o.big++; if (o.at.length < 6 && bad !== 4) o.at.push([(i >> 2) % g.w, g.h - 1 - ((i >> 2) / g.w | 0), bad]); } } o.max = +o.max.toFixed(1); o.min = +o.min.toFixed(1); return o; };
+  X.setQ = (q, scale) => { TF.opt.quality = q; R.forceScale = scale || 0; R.resize(R.w, R.h); };
+};

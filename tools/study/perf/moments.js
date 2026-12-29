@@ -1,0 +1,2 @@
+/* named moments: [level, seconds, seed, extra]. extra: 'kiai' triggers kiai, 'fire' waits for the biggest particle count in the next 20 s */
+module.exports = { title: ['title'], alley1: ['alley1', 17, 5], alley3: ['alley3', 40, 3], harbor4: ['harbor4', 46, 4], skyline3: ['skyline3', 40, 6], palace1: ['palace1', 50, 7], palace4: ['palace4', 55, 9], palace4kiai: ['palace4', 55, 9, 'kiai'], volcano: ['alley2', 20, 5, 'volcano'], flambe: ['palace4', 70, 9, 'flambe'] };

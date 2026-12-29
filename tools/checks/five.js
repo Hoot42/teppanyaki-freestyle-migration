@@ -1,0 +1,6 @@
+/* node tools/checks/five.js <html> <tag> <profile> : five venues, the calm view, the high crepe throw and the onion volcano camera (asked for directly) */
+const H = require('../h.js'); const [html = 'index.html', tag, pr] = process.argv.slice(2);
+(async () => { const s = await H.open(pr, { html, opts: { quality: 'high' } }); await s.eval(() => { TF.gl.noGovern = true; }); await s.p.addStyleTag({ content: '.h-ban,.h-call,.h-yell,.h-sub,.h-cine,.h-hint,.h-says{display:none!important}' });
+  for (const l of ['alley3', 'bamboo3', 'harbor3', 'skyline3', 'palace3']) { await s.eval(l => { TF.play(l, { seed: 3 }); TF.debug.advance(7); TF.debug.draw(); TF.debug.draw(); }, l); await s.shot(`shots/m3/five/${tag}-${pr}-${l}-calm.png`);
+    for (const [n, a, d, e] of [['crepe', { eye: [0, 2.7, 5.1], at: [0, .9, -1.6], fov: 50 }, 1.35, .35], ['volc', { eye: [.5, 1.35, 3.9], at: [0, 1.15, -.4], fov: 50 }, 1.05, .2]]) { await s.eval(([a, d, e]) => { TF.cam.shot(a, d, e); TF.debug.advance(d * .62); TF.debug.draw(); TF.debug.draw(); }, [a, d, e]); await s.shot(`shots/m3/five/${tag}-${pr}-${l}-${n}.png`); await s.eval(() => TF.debug.advance(1.5)); } }
+  console.log(tag, pr, s.errs.length, await s.eval(() => TF.errors.length)); await s.close(); H.done(); process.exit(0); })().catch(e => { console.error(e); process.exit(1); });

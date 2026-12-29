@@ -1,0 +1,16 @@
+/* node cmp.js profile level sec page,page,... tag [hook] : the same moment (random numbers fixed) drawn by several builds, saved as native canvas pictures */
+const H = require('../../h.js'), fs = require('fs'); const [prof = 'iphoneP', lv = 'alley3', sec = '12', pages = 'none,nan', tag = 'c', hook = '', ng = ''] = process.argv.slice(2); const O = __dirname + '/../../../shots/gfx-precision/';
+const RND = `(() => { let a = 12345; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();`;
+const HOOKS = { '': '', noms16: `(() => { const P = WebGL2RenderingContext.prototype, r = P.renderbufferStorageMultisample, q = P.getInternalformatParameter; /* a phone that cannot multisample RGBA16F */
+  P.renderbufferStorageMultisample = function (t, n, f, w, h) { if (f === this.RGBA16F && n > 0) return r.call(this, t, 99, f, w, h); return r.call(this, t, n, f, w, h); }; P.getInternalformatParameter = function (t, f, p) { return f === this.RGBA16F ? new Int32Array(0) : q.call(this, t, f, p); }; })();`,
+  noms16silent: `(() => { const P = WebGL2RenderingContext.prototype, r = P.renderbufferStorageMultisample; /* the format query lies, the allocation fails */
+  P.renderbufferStorageMultisample = function (t, n, f, w, h) { if (f === this.RGBA16F && n > 0) return r.call(this, t, 99, f, w, h); return r.call(this, t, n, f, w, h); }; })();` };
+const strict = prop => `(() => { const P = WebGL2RenderingContext.prototype, ss = P.shaderSource; P.shaderSource = function (sh, src) { /* pow() exactly as Metal's powr or exp2(y*log2(x)): any negative base is NaN, exponent 2 included, vertex shaders included */
+    const isF = /layout\\(location=0\\) out vec4 oC/.test(src), isV = /layout\\(location=7\\) in vec4 aI/.test(src);
+    if (isF || isV) { const D = 'uniform float uZz;float NW(float x,float y){if(x<0.)return uintBitsToFloat(0x7fc00000u+uint(uZz));return pow(max(x,0.),y);}\\n'; const k = isF ? src.indexOf('struct Surf') : src.indexOf('void main()'); src = src.slice(0, k) + D + src.slice(k).replace(/\\bpow\\(/g, 'NW('); }
+    ${prop ? `if (/uniform float uTh;/.test(src)) src = src.replace('c=min(c,vec4(40.));', 'if(any(isnan(c))){o=vec4(uintBitsToFloat(0x7fc00000u+uint(uTh*0.)));return;}c=min(c,vec4(40.));');` : ''}
+    return ss.call(this, sh, src); }; })();`;
+HOOKS.strict0 = strict(0); HOOKS.strict1 = strict(1);
+(async () => { for (const pg of pages.split(',')) { const t0 = Date.now(), s = await H.open(prof, { html: `tools/study/gfx-precision/out/${pg}.html`, init: { content: RND + (HOOKS[hook] || '') } });
+    const r = await s.eval(([lv, sec, ng]) => { const g = TF.gl.gl; TF.gl.noGovern = true; TF.play(lv, { seed: 3 }); TF.bot.start(.9); TF.debug.advance(sec); if (ng) TF.post.grain = 0; TF.debug.draw(); if (ng) TF.post.grain = 0; TF.debug.draw(); const e = g.getError(); return { url: document.getElementById('gl').toDataURL('image/png'), err: e, maxS: TF.gl.maxS, px: [TF.gl.pw, TF.gl.ph], terr: (TF.errors || []).slice(0, 2).map(e => String(e).slice(0, 300)) }; }, [lv, +sec, ng]);
+    fs.writeFileSync(`${O}${tag}-${pg}.png`, Buffer.from(r.url.split(',')[1], 'base64')); delete r.url; console.log(pg, JSON.stringify(r), s.errs.slice(0, 2), Date.now() - t0 + 'ms'); await s.close(); } H.done(); })();

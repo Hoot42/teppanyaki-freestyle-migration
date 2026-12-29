@@ -1,0 +1,4 @@
+/* the lab page with every switch at 0 must equal the live page, pixel for pixel */
+const L = require('./lib.js'); (async () => { const [prof = 'desk', mo = 'alleyfire'] = process.argv.slice(2); const out = {};
+  for (const html of ['orig/index.html', 'tools/study/gfx-look/lab.html']) { const s = await L.open(prof, mo, { html }); for (const [lv, sc] of [[2, 1], [0, .55]]) { const r = await s.eval(j => X.run(j), { level: lv, scale: sc }); (out[lv] = out[lv] || []).push(Buffer.from(r.d, 'base64')); console.log(html, lv, sc, r.w + 'x' + r.h, Math.round(r.ms) + 'ms', s.t() + 's', s.errs, await s.eval(() => TF.errors)); } await s.close(); }
+  for (const k in out) { const [a, b] = out[k]; let n = 0, m = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d) n++; m = Math.max(m, d); } console.log('level', k, 'bytes', a.length, 'different', n, 'max', m); } L.H.done(); })().catch(e => { console.error(e); process.exit(1); });

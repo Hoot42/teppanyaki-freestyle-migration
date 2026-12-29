@@ -1,0 +1,16 @@
+/* JS time per frame by section, per moment, per GL mode, per CPU throttle. usage: node jstime.js profile mode rates moments */
+const L = require('./lib.js'), M = require('./moments.js'), fs = require('fs'); const [prof = 'iphoneP', mode = 'stub', rates = '1,4,6', list = 'title,alley3,harbor4,palace4,palace4kiai,volcano', html = 'tools/study/perf/inst.html', steps = '2'] = process.argv.slice(2);
+(async () => { const s = await L.open(prof, { html, opts: { quality: 'high' } }); const out = {};
+  for (const mk of list.split(',')) { const [lv, sec, seed, ex] = M[mk];
+    await L.glMode(s, 'stub'); const info = await s.eval(async ([lv, sec, seed, ex]) => { const G = TF.game, R = TF.gl; R.noGovern = true; if (lv === 'title') { TF.toTitle(); TF.debug.advance(6); } else { TF.play(lv, { seed }); TF.bot.start(.9); TF.debug.advance(ex === 'volcano' ? 1 : sec); }
+        const until = (f, mx = 60) => { let n = 0; while (!f() && n++ < mx * 10) TF.debug.advance(.1); };
+        if (ex === 'kiai') { until(() => G.S.kiaiT > 5); } if (ex === 'volcano') { let hit = false; const off = TF.on('land', d => { if (/VOLCANO/i.test(d.name || '')) hit = true; }); until(() => hit); off(); } if (ex === 'flambe') { until(() => G.S.phase === 'dessert'); let hit = false; const off = TF.on('land', d => { if (/Flamb/i.test(d.name || '')) hit = true; }); until(() => hit, 20); off(); }
+        return { t: G.S && +G.S.t.toFixed(1), party: TF.guests.count(), parts: TF.particles.count, pw: R.pw, ph: R.ph, level: R.level }; }, [lv, sec, seed, ex]);
+    await L.glMode(s, mode); out[mk] = { info };
+    for (const r of rates.split(',').map(Number)) { await s.cdp.send('Emulation.setCPUThrottlingRate', { rate: r });
+      const res = await s.eval(([n, steps, fin]) => { const p = __p; if (n > 60) for (let i = 0; i < 30; i++) TF.__frame(steps); p.reset(); const fr = []; for (let i = 0; i < n; i++) { const a = performance.now(); TF.__frame(steps); fr.push(performance.now() - a); if (fin) { TF.gl.gl.finish(); const px = new Uint8Array(4); TF.gl.gl.bindFramebuffer(TF.gl.gl.READ_FRAMEBUFFER, null); TF.gl.gl.readPixels(0, 0, 1, 1, TF.gl.gl.RGBA, TF.gl.gl.UNSIGNED_BYTE, px); } } fr.sort((a, b) => a - b); const o = {}; for (const k in p.t) o[k] = +(p.t[k] / n).toFixed(3); return { med: +fr[n >> 1].toFixed(2), p95: +fr[Math.floor(n * .95)].toFixed(2), max: +fr[n - 1].toFixed(2), parts: TF.particles.count, draws: TF.gl.stats.draws, tris: Math.round(TF.gl.stats.tris), list: TF.gl._list.length, cnt: TF.gl._cnt, sec: o }; }, [r === 1 ? 120 : 50, +steps, mode !== 'stub']);
+      out[mk]['x' + r] = res; }
+    await s.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); }
+  fs.writeFileSync(__dirname + `/out-js-${prof}-${mode}.json`, JSON.stringify(out, null, 1));
+  for (const k in out) { console.log('\n## ' + k, JSON.stringify(out[k].info)); for (const r in out[k]) if (r !== 'info') { const q = out[k][r]; console.log(r, 'median', q.med, 'p95', q.p95, 'max', q.max, 'ms; parts', q.parts, 'draws', q.draws, 'tris', q.tris, 'list', q.list, JSON.stringify(q.cnt)); } const q = out[k].x1 || Object.values(out[k])[1]; console.log(Object.entries(q.sec).sort((a, b) => b[1] - a[1]).map(([a, b]) => a + ' ' + b).join(' | ')); }
+  console.log(s.errs, await s.eval(() => TF.errors.slice(0, 3))); await s.close(); L.done(); })();

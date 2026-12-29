@@ -1,5 +1,5 @@
 /* node tools/lint.js [src folder] : names that do not exist, double keys and the like. Ends with 1 when it finds one. Needs eslint (npm); without it the check is skipped and says so. (A call to a name of another scope once broke every start button; the syntax check cannot see that.) */
-let Linter; try { ({ Linter } = require('eslint')); } catch (e) { try { ({ Linter } = require('/opt/node-tools/node_modules/eslint')); } catch (e2) { console.log('no eslint here: names not checked'); process.exit(0); } }
+let Linter; try { ({ Linter } = require('eslint')); } catch (e) { console.log('no eslint here: names not checked'); process.exit(0); }
 const fs = require('fs'), path = require('path'), dir = process.argv[2] || path.resolve(__dirname, '../src'), g = {};
 for (const n of 'window document addEventListener removeEventListener matchMedia devicePixelRatio performance requestAnimationFrame cancelAnimationFrame setTimeout clearTimeout setInterval clearInterval localStorage navigator location innerWidth innerHeight getComputedStyle MessageChannel ResizeObserver console btoa atob OffscreenCanvas AudioContext webkitAudioContext URL Blob Worker screen history Event Image self globalThis crypto Element HTMLElement Node queueMicrotask visualViewport'.split(' ')) g[n] = false;
 const l = new Linter({ configType: 'flat' }); let bad = 0;
