@@ -67,7 +67,7 @@ const SPATS = {
 /* =====================================================================  SURFACES (6 shader programs)  */
 /* woven cloth. vU is in world units, v=0 at the hem or cuff. uP: pattern, seam lines, -, scale · uP2: second colour, metal */
 TF.pattern('chef_cloth', `
- vec2 u=vU*uP.w;float w=sin(vU.x*420.)*sin(vU.y*420.);s.alb*=.965+.05*w;int k=int(floor(uP.x+.5));vec3 c2=uP2.rgb;float m=0.,aa=fwidth(u.x)+fwidth(u.y)+.002;
+ vec2 u=vU*uP.w;float w=sin(vU.x*420.)*sin(vU.y*420.)*snc(66.85*pxl(vU.x))*snc(66.85*pxl(vU.y));s.alb*=.965+.05*w;int k=int(floor(uP.x+.5));vec3 c2=uP2.rgb;float m=0.,aa=fwidth(u.x)+fwidth(u.y)+.002;
  if(k==0){float st=smoothstep(.03+aa,.03,abs(fract(vU.x*4.)-.5))*.35;m=st;}
  else if(k==1){vec2 q=u*3.;float h=hash21(floor(q));vec2 f=fract(q)-.5;float a=atan(f.y,f.x),r=length(f);float p=.2+.07*abs(cos(a*2.5+h*6.));m=smoothstep(p+aa*3.,p,r)*step(.62,h)*.85;}
  else if(k==2){vec2 q=u*3.3;for(int j=0;j<3;j++){float r=ceil((q.y-.5)*4.)+float(j);float o=mod(r,2.)*.5;vec2 d=vec2(q.x-o-floor(q.x-o+.5),q.y-r*.25);float l=length(d);if(l<.5&&d.y>-.001){float a2=aa*1.4;m=smoothstep(.030+a2,.030-a2,abs(l-.455))+smoothstep(.020+a2,.020-a2,abs(l-.31))+smoothstep(.018+a2,.018-a2,abs(l-.17));break;}}m=min(m,1.)*.92;}
@@ -85,9 +85,9 @@ TF.pattern('chef_tool', `
   float top=smoothstep(.4,.9,abs(N.y));vec2 q=vec2(o.x,o.z+.02);float ed=smoothstep(-.215,-.245,o.z);
   if(k==1){float r=fract(o.x*7.+.5);s.metal=0.;s.rough=.42;s.coat=.5;float g=vnoise(vec3(o.x*90.,o.z*7.,2.));s.alb*=.78+.35*g;s.alb*=1.-.5*smoothstep(.06,.0,min(r,1.-r));s.alb*=mix(vec3(1),vec3(.42,.25,.14),smoothstep(-.12,-.27,o.z+.05*g));}
   else{ /* engraved flame crest */
-   vec2 f=q*8.;float a=f.x+.22*sin(f.y*3.5+1.2);float fl=max(abs(a)-.42*smoothstep(-1.15,.25,f.y)*sqrt(max(0.,1.-f.y*1.25)),abs(f.y)-1.);float in2=max(abs(a)-.2*smoothstep(-.5,.45,f.y)*sqrt(max(0.,1.-f.y*1.25)),abs(f.y)-.9);float line=smoothstep(.07,.02,abs(fl))*top;float ring=smoothstep(.05,.015,abs(length(f)-1.42))*top;line=max(line,max(ring,smoothstep(.05,.0,in2)*top*.6));float far1=1.-smoothstep(.07,.22,fwidth(f.x)+fwidth(f.y));line*=.35+.65*far1;
+   vec2 f=q*8.;float a=f.x+.22*sin(f.y*3.5+1.2);float fl=max(abs(a)-.42*smoothstep(-1.15,.25,f.y)*sqrt(max(0.,1.-f.y*1.25)),abs(f.y)-1.);float in2=max(abs(a)-.2*smoothstep(-.5,.45,f.y)*sqrt(max(0.,1.-f.y*1.25)),abs(f.y)-.9);float line=smoothstep(.07,.02,abs(fl))*top;float ring=smoothstep(.05,.015,abs(length(f)-1.42))*top;line=max(line,max(ring,smoothstep(.05,.0,in2)*top*.6));float fw=fwidth(f.x)+fwidth(f.y),far1=1.-smoothstep(.03,.10,fw);line*=1.-.65*smoothstep(.07,.22,fw);
    s.N=bump(s.N,-line*far1,.012);
-   if(k==0){s.alb*=1.-.55*line;}
+   if(k==0){s.alb*=1.-mix(.85,.55,far1)*line;}
    if(k==2){s.alb*=mix(vec3(1),vec3(.75,.35,.12),line);s.rough=.16+.1*b;}
    if(k==3){float e=smoothstep(.02,.0,.19-abs(o.x))+smoothstep(.02,0.,.225-abs(o.z));float p=.8+.2*sin(uTime*5.)+.2*sin(uTime*47.)*step(.985,hash21(vec2(floor(uTime*9.),1.)));s.emit+=uP2.rgb*(min(e,1.)*1.6*top+line*2.2)*p;s.emit+=vec3(.05,.75,1.)*ring*2.*p;}
    if(k==4){float d=sin(o.z*46.+4.*fbm(vec3(o.xz*9.,2.))+o.x*9.);float da=smoothstep(-.2,.5,d);s.alb*=mix(.42,1.,da);s.rough+=.12*(1.-da);vec2 v=voro(o.xz*vec2(24.,20.));float sc=smoothstep(.16,.02,v.y-v.x)*smoothstep(.02,.16,o.z);s.alb=mix(s.alb,vec3(.03,.32,.24),sc*top*.8);s.emit+=uP2.rgb*line*(.7+.35*sin(uTime*2.5));}
@@ -95,8 +95,8 @@ TF.pattern('chef_tool', `
   }
   float bd=max(abs(o.x)-.185,abs(o.z)-.225);s.emit+=(s.alb*.9+.06)*(.22+.75*smoothstep(-.004,.012,bd)*top);s.emit+=vec3(1.,.28,.06)*uP.z*smoothstep(.1,-.25,o.z);}
  else if(uP.y<1.5){ /* sword-style cord wrap: diamonds of ray skin between crossed cords */
-  float a=vU.x*4.,b=vU.y*12.;float p=abs(fract(a+b)-.5),q=abs(fract(a-b)-.5);float d=min(p,q)*2.;float c=smoothstep(.34,.40,d);float over=step(p,q);float tw=.5+.5*sin((over>.5?a-b:a+b)*36.);
-  vec3 un=uP2.rgb*(.75+.4*voro(vec2(vU.x*22.,vU.y*60.)).x);s.alb=mix(s.alb*(.7+.5*tw),un,c);s.rough=mix(.75,.32,c);s.N=bump(s.N,(1.-c)*(.8+.2*tw),.012);if(uP2.a>0.)s.emit+=uP2.rgb*c*uP2.a;}
+  float a=vU.x*4.,b=vU.y*12.;float p=abs(fract(a+b)-.5),q=abs(fract(a-b)-.5),w1=pxl(a+b),w2=pxl(a-b);float c=(1.-pulse(a+b,.37,w1))*(1.-pulse(a-b,.37,w2));float over=step(p,q);float tw=.5+.5*sin((over>.5?a-b:a+b)*36.)*snc(5.73*(over>.5?w2:w1));
+  vec3 un=uP2.rgb*(.75+.4*mix(.46,voro(vec2(vU.x*22.,vU.y*60.)).x,smoothstep(1.,.4,60.*pxl(vU.y))));s.alb=mix(s.alb*(.7+.5*tw),un,c);s.rough=mix(.75,.32,c);s.N=bump(s.N,(1.-c)*(.8+.2*tw),.012);if(uP2.a>0.)s.emit+=uP2.rgb*c*uP2.a;}
  else{s.rough=.24;}`);
 /* skin with soft blush. uP: jaw drop, -, blush, flush (roar) */
 const JAW = 'float jw=uP.x;p.y-=jw*.13*smoothstep(-.20,-.44,p.y)*smoothstep(-.22,.24,p.z);';
@@ -474,7 +474,7 @@ const tools = (dt, fp) => {
   const h = TF.hand, h2 = TF.hand2, p = h.pos, lh = TF.opt.leftHand ? -1 : 1, body = !fp, bz = B.pos[2], sw = F.sway;
   /* sway: velocity tilts the blade, with lag */
   const vx = C(h.vel[0], -9, 9), vz = C(h.vel[2], -9, 9); sw[0] = TF.damp(sw[0], vz * .035, 14, dt); sw[1] = TF.damp(sw[1], vx * .040, 12, dt); sw[2] = TF.damp(sw[2], -vx * .045, 14, dt); F.hx = TF.damp(F.hx, p[0], 9, dt);
-  const ex = fp ? C(F.hx * .62 + 1.12 * lh, -2.7, 2.7) : p[0] * .42 + .55, ez = fp ? 3.0 : bz - .2, yaw = C(Math.atan2(ex - p[0], ez + .4 - p[2]) * (fp ? .55 : .7), -.75, .75) + sw[1] * .5;
+  const up = C((.95 - TF.gl.w / TF.gl.h) / .3), ex = fp ? C(F.hx * .62 + (1.12 + .9 * up) * lh, -2.7 - .2 * up, 2.7 + .2 * up) : p[0] * .42 + .55, ez = fp ? 3.0 : bz - .2, yaw = C(Math.atan2(ex - p[0], ez + .4 - p[2]) * (fp ? .55 : .7), -.75, .75) + sw[1] * .5;
   const lift = C(h.lift * .16, 0, .5), rx = h.tilt + sw[0] - lift * .5, sp = F.sp; sp.pos = p.slice(); sp.rot = [rx, yaw + h.twirl, sw[2]]; sp.visible = !h.hidden; TF.hand.anchor.rot = [rx, 0, sw[2]];
   /* while the blade twirls the fingers let go and wait under the handle */
   const tw = Math.abs(((h.twirl + PI) % TAU + TAU) % TAU - PI), tl = Math.abs(h.tilt), let1 = h.hidden || tw > .5 || tl > 1.5 ? 1 : 0; F.loose = TF.damp(F.loose, let1, let1 ? 26 : 16, dt); const base = M.trs(p, [let1 ? sw[0] : rx, yaw + (let1 ? 0 : h.twirl), sw[2]], [1, 1, 1]); const mine = body ? geo.gripR : lh > 0 ? geo.gripR8 : geo.gripL8; let hm = M.mul(base, mine);
@@ -484,10 +484,11 @@ const tools = (dt, fp) => {
   for (let i = 0; i < 3; i++) F.h2[i] = TF.damp(F.h2[i], rest[i], tgt ? 30 : 9, dt); const q = F.h2, fl = tgt ? Math.sin(C(1 - h2.t / .5) * PI) : 0, e2x = fp ? C(q[0] * .7 - .95 * lh, -3.1, 3.1) : B.x - .6, yaw2 = C(Math.atan2(e2x - q[0], (fp ? 3.4 : bz + .2) - q[2]) * .6, -.8, .8), hatOn = F.hat && fp;
   const fk = F.fk; fk.pos = [q[0], q[1] + .25 * fl, q[2]]; fk.rot = [-.08 - .22 * fl, yaw2, fl * .45 * lh]; fk.visible = !hatOn; F.ow.m = M.mul(M.trs(fk.pos, fk.rot, [1, 1, 1]), lh > 0 || body ? geo.gripFL : geo.gripFR); F.ow.k = 'grip';
   /* catch hat */
-  F.hatN.visible = !!F.hat && !B.titleish; if (F.hat) { F.hb = Math.max(0, F.hb - dt * 1.7); const s = F.hat.side, w = Math.sin((1 - F.hb) * 15) * F.hb; F.hatN.pos = [s * 2.50, .60 - .16 * w, 1.02]; F.hatN.rot = [-.20 + .05 * Math.sin(TF.gl.time * 1.6), 0, -s * .10 + .05 * w]; F.hatN.scl = [.88 * (1 + .10 * w), .88 * (1 - .16 * w), .88 * (1 + .10 * w)]; if (hatOn) F.ow.m = M.mul(M.trs(F.hatN.pos, F.hatN.rot, [1, 1, 1]), frame([-.96 * -s, .1, -.1], [-s * .0, .25, .97], [0, -.13, .47])); }
-  if (fp) { const main = lh > 0 ? F.R : F.L, off = lh > 0 ? F.L : F.R, pk = C((.95 - TF.gl.w / TF.gl.h) / .5) /* tall screens see further down the arm */; placeArm(main, F.mw.m, F.mw.k, [ex, -.25 + .7 * pk, ez + 1.9 * pk + C(p[2] * .35, -.2, .4)]); const hs = hatOn ? F.hat.side : 0; placeArm(off, F.ow.m, F.ow.k, hatOn ? [hs * 2.55, -.45, 3.2] : [e2x, -.25 + .7 * pk, 3.3 + 1.9 * pk]);
+  F.hatN.visible = !!F.hat && !B.titleish; if (F.hat) { F.hb = Math.max(0, F.hb - dt * 1.7); const s = F.hat.side, w = Math.sin((1 - F.hb) * 15) * F.hb; F.hatN.pos = [TF.fxd(s * 2.50), .60 - .16 * w, 1.02]; F.hatN.rot = [-.20 + .05 * Math.sin(TF.gl.time * 1.6), 0, -s * .10 + .05 * w]; F.hatN.scl = [.88 * (1 + .10 * w), .88 * (1 - .16 * w), .88 * (1 + .10 * w)]; if (hatOn) F.ow.m = M.mul(M.trs(F.hatN.pos, F.hatN.rot, [1, 1, 1]), frame([-.96 * -s, .1, -.1], [-s * .0, .25, .97], [0, -.13, .47])); }
+  if (fp) { const main = lh > 0 ? F.R : F.L, off = lh > 0 ? F.L : F.R, pk = C((.95 - TF.gl.w / TF.gl.h) / .5) /* tall screens see further down the arm */; placeArm(main, F.mw.m, F.mw.k, [ex, -.25 + .7 * pk, ez + 1.9 * pk + C(p[2] * .35, -.2, .4)]); const hs = hatOn ? F.hat.side : 0; placeArm(off, F.ow.m, F.ow.k, hatOn ? [TF.fxd(hs * 2.55), -.45, 3.2] : [e2x, -.25 + .7 * pk, 3.3 + 1.9 * pk]);
     /* thin out the sleeve while it reaches across the grill */
-    const rch = Math.max(S(.15, -.7, p[2]), tgt ? S(.2, -.6, q[2]) : 0); F.fade = TF.damp(F.fade || 0, rch * .62, 10, dt); mats.coatB.alpha = mats.fpTrim.alpha = mats.fpSkin.alpha = 1 - F.fade; }
+    const rch = Math.max(S(.15, -.7, p[2]), tgt ? S(.2, -.6, q[2]) : 0); let cov = 0; if (TF.input.touch) { let v = TF.game.focus && TF.game.focus.v; if (v && Array.isArray(v.l)) v = v.l.find(o => o.at || o.to) || null; const at = v && (v.to || v.at), c = at && typeof at[0] === 'number' ? at.length === 2 ? [at[0], v.y || .05, at[1]] : at : null; if (c) { const J = o => TF.cam.project(o), a = J(c), e = J([c[0] + (v.r || .45), c[1], c[2]]), hw = J(M.point(F.mw.m, [0, 0, 0])), el = J([ex, .1, Math.min(ez + 1.5, 4)]), ux = el.x - hw.x, uy = el.y - hw.y, t = C(((a.x - hw.x) * ux + (a.y - hw.y) * uy) / (ux * ux + uy * uy || 1)), gap = Math.hypot(a.x - hw.x - ux * t, a.y - hw.y - uy * t), r = Math.abs(e.x - a.x); cov = S(r * 1.25, r * .6, gap); } }
+    F.fade = TF.damp(F.fade || 0, Math.max(rch * .62, cov * .72), 10, dt); F.fadeH = TF.damp(F.fadeH || 0, cov * .6, 10, dt); mats.coatB.alpha = mats.fpTrim.alpha = mats.fpSkin.alpha = 1 - F.fade; mats.fpHand.alpha = F.fadeH < .02 ? 1 : 1 - F.fadeH; }
   /* ribbons on fast moves and twirls */
   const spd = Math.hypot(h.vel[0], h.vel[2]), fast = !h.hidden && (spd > 4.2 || (let1 && tw > .3)); if (fast && dt > 0) { const m = M.trs(sp.pos, sp.rot, [1, 1, 1]); F.trail.push(M.point(m, [0, .02, -.05])); F.trail2.push(M.point(m, [.22, .03, -.22])); }
 };
@@ -546,7 +547,7 @@ const resultCam = (on, r) => { if (!on) { if (cine.view === 'result') leave(); r
 const INTRO = 2.4, CUT = 1.12;
 const endIntro = () => { if (!cine.playing) return; cine.playing = false; B.root.visible = B.shown; B.perform = false; cine.view = null; dofBack(); if (back) back.visible = false; if (cam.cut) release(.28); TF.game.stop = 0; };
 const startIntro = () => { if (TF.simming || TF.opt.motion || !geo || (TF.capture && !cine.force)) return; cine.playing = true; cine.view = 'intro'; cine.t = 0; place(HOME, PI); B.shown = false; B.root.visible = true; B.perform = false; pose('hero'); B.pt = 0; dofSet(8, 5); if (back) back.visible = !(TF.set && TF.set.reverse); TF.game.stop = INTRO + .2;
-  const b = cam.base; cam.cut = { t: .55, dur: INTRO + .55, ease: .55, pose: q => { const t = q - .55; if (t < CUT) { const u = TF.ease.out(t / CUT); return fit([L(1.9, .55, u), L(.75, 1.25, u), L(-3.2, -1.25, u)], [L(.1, .0, u), L(1.7, 1.85, u), HZ], 42); } const u = TF.ease.inOut(C((t - CUT) / (INTRO - CUT))); return { eye: V.lerp([4.4, 5.6, 5.9], b.eye, u), at: V.lerp([-1.2, .9, -2.6], b.at, u), fov: L(50, cam.fovBase || b.fov, u) }; } }; };
+  const b = cam.play; cam.cut = { t: .55, dur: INTRO + .55, ease: .55, pose: q => { const t = q - .55; if (t < CUT) { const u = TF.ease.out(t / CUT); return fit([L(1.9, .55, u), L(.75, 1.25, u), L(-3.2, -1.25, u)], [L(.1, .0, u), L(1.7, 1.85, u), HZ], 42); } const u = TF.ease.inOut(C((t - CUT) / (INTRO - CUT))); return { eye: V.lerp([4.4, 5.6, 5.9], b.eye, u), at: V.lerp([-1.2, .9, -2.6], b.at, u), fov: L(50, b.fov, u), dz: b.dz * u, dr: b.dr * u }; } }; };
 
 /* corner portrait: the chef leans into the lower left corner. The camera and the pointer mapping never move. */
 const killPortrait = () => { if (!cine.port) return; cine.port = null; B.mount.pos = [0, 0, 0]; B.mount.rot = [0, 0, 0]; B.mount.scl = [1, 1, 1]; slash.visible = false; B.root.visible = B.shown || !!cine.view; };
@@ -573,7 +574,7 @@ const react = (ex, sec) => { B.react = ex; B.rt = sec; };
 TF.chef = { style, styles: STY, setStyle, flameColors: flameSet, pose(name, sec) { if (!cine.playing) pose(name, sec); }, poses: Object.keys(POSES), titleCam, previewCam, resultCam, cine,
   showBody(on, pos, rotY) { if (!geo) return; killPortrait(); B.shown = !!on; if (on) { place(pos || HOME, rotY === undefined ? PI : rotY); B.perform = false; } B.root.visible = B.shown || !!cine.view; if (on) rigUpdate(0, true); },
   spatulaNode: () => mkSpat(), portrait, body: B,
-  hat(on = true, side = -1) { if (!on || !geo) { F.hat = null; return null; } side = side > 0 ? 1 : -1; F.hat = { side, node: F.hatN, r: .42, pos: () => [side * 2.50, .66, 1.02], swallow(n) { F.hb = 1; if (n && n.remove) n.remove(); } }; F.hatN.pos = [side * 2.50, .60, 1.02]; F.hatN.visible = true; return F.hat; },
+  hat(on = true, side = -1) { if (!on || !geo) { F.hat = null; return null; } side = side > 0 ? 1 : -1; F.hat = { side, node: F.hatN, r: .42, pos: () => [TF.fxd(side * 2.50), .66, 1.02], swallow(n) { F.hb = 1; if (n && n.remove) n.remove(); } }; F.hatN.pos = [TF.fxd(side * 2.50), .60, 1.02]; F.hatN.visible = true; return F.hat; },
   hands: F };
 cine.intro = startIntro; cine.skip = endIntro; cine.portrait = portrait; cine.spotlight = () => { spot.t = 0; };
 

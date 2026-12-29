@@ -29,7 +29,7 @@ TF.pattern('guest_face', `
   s.alb=mix(s.alb,s.alb*vec3(1.22,.56,.52),b*clamp(uP2.x,0.,1.));
   float lp=smoothstep(1.15+.12*vI.x,1.07+.10*vI.x,t);s.alb=mix(s.alb,mix(s.alb*vec3(.92,.60,.56),s.alb*vec3(1.02,.40,.42)+vec3(.055,.0,.012),vI.x),lp*(.30+.62*vI.x));
   s.rough=mix(s.rough,.42,lp);s.alb*=1.-.45*smoothstep(1.07,1.,t);
-  if(vI.z>.0){vec2 v=voro(o.xy*34.);float fk=smoothstep(.24,.10,v.x)*exp(-pow((o.y+.075)/.06,2.))*smoothstep(.30,.22,abs(o.x))*front;s.alb*=1.-fk*.42*vI.z*vec3(.6,1.,1.2);}
+  if(vI.z>.0){vec2 v=voro(o.xy*34.);float fk=smoothstep(.24,.10,v.x)*exp(-sqr((o.y+.075)/.06))*smoothstep(.30,.22,abs(o.x))*front;s.alb*=1.-fk*.42*vI.z*vec3(.6,1.,1.2);}
   if(vI.w>.0){float st=smoothstep(-.02,-.13,o.y+abs(o.x)*-.25)*smoothstep(-.1,.1,o.z)*(1.-lp);s.alb=mix(s.alb,s.alb*vec3(.50,.52,.56),st*vI.w*(.65+.5*hash31(floor(o*150.))));}
   /* singed: a few grey ash smudges (cheek, nose, brow, chin), never a mask: the skin always shows through */
   if(uP2.y>.01){float n1=vnoise(o*26.),n2=vnoise(vec3(o.x*60.+o.y*30.,o.y*22.,o.z*20.));float sm=0.;vec4 k[5];k[0]=vec4(-.235,-.105,.075,.045);k[1]=vec4(.225,-.15,.055,.032);k[2]=vec4(.0,-.05,.04,.034);k[3]=vec4(.13,.265,.085,.030);k[4]=vec4(-.07,-.30,.06,.024);
@@ -43,7 +43,7 @@ TF.pattern('guest_face', `
    float cy=sm*.055*(ct*ct-.4);a[k]=vec2(.1*wd*sign(ct)*pow(abs(ct),.9),(st>=0.?up*pow(st,.7):-dn*pow(-st,.72)));m[k]=vec2(0.,(up-dn)*.5);if(t<1.)a[k]=mix(m[k],a[k],t);if(k==1&&t<1.)vO=vec3(a[k],t);a[k].y+=cy;}
   float u=clamp(t-1.,0.,1.);vec2 d=(a[1]-a[0])*(1.-u);d.x+=uP.w*.028*(1.-.6*u);vec2 q=p.xy;p.xy+=d;p.z-=(dot(p.xy,p.xy)-dot(q,q))/.80;
   if(t<1.)p.z-=(1.-pow(t,5.))*.15*sqrt(clamp(op,0.,1.));
-  else{float b=exp(-pow((t-1.13)/.085,2.));p+=n*b*(.004+.007*aI.x);vec2 r=vec2(ct,st);n=normalize(n+vec3(r,0.)*(smoothstep(1.1,1.22,t)*smoothstep(1.6,1.25,t)*.55-smoothstep(1.12,1.,t)*.7));}}
+  else{float b=(t-1.13)/.085;b=exp(-b*b);p+=n*b*(.004+.007*aI.x);vec2 r=vec2(ct,st);n=normalize(n+vec3(r,0.)*(smoothstep(1.1,1.22,t)*smoothstep(1.6,1.25,t)*.55-smoothstep(1.12,1.,t)*.7));}}
  p.y-=J*.085*op;p.x+=J*uP.w*.02;
  vec3 pk=vec3(abs(p.x)-.24,p.y+.15,p.z-.24);float pf=exp(-dot(pk,pk)/.018)*(uP2.w+max(0.,uP2.z*sign(p.x)));p+=n*pf*.075;
  ` });
@@ -55,12 +55,12 @@ TF.pattern('guest_eye', `
  float aux=vU.x,auy=vU.y;s.alpha=1.;s.ao=1.;
  if(aux>15.){s.alb=vC.rgb*(.75+.5*vnoise(vO*vec3(90.,30.,30.)));s.rough=.7;s.sss=0.;s.coat=0.;s.alb=mix(s.alb,vec3(.02),vI.w);}
  else{${LID}
-  vec3 skin=vC.rgb*.80;float r=length(q),aw=fwidth(q.y)*1.2+.004;float lash=vC.a;
+  vec3 skin=vC.rgb*.80;float r=length(q),aw=fwidth(q.y)*1.2+.004,ew=.65*length(vec2(dFdx(q.y),dFdy(q.y))),eh=min(ew,.05),e3=max(.03,ew),e2=max(.02,eh),e1=max(.015,eh);float lash=vC.a;
   vec2 c=uP.xy*vec2(.33,.30),m=(q-c)*vec2(1.,1.17);float d=length(m),ir=.69,pr=ir*.54*uP2.z;
   vec3 w=vec3(.80,.78,.75)*mix(.55,1.,smoothstep(top,top-.55,q.y))*mix(1.,.80,smoothstep(.7,1.,r));
   float an=atan(m.y,m.x);vec3 ic=uCol*(.45+1.35*smoothstep(.35,-.5,m.y))*(.8+.4*vnoise(vec3(an*7.,d*3.,1.)));ic*=mix(1.,.28,smoothstep(ir*.74,ir,d));
-  vec3 a=mix(w,ic,smoothstep(ir+.03,ir-.03,d));a=mix(a,vec3(.012,.009,.012),smoothstep(pr+.03,pr-.03,d));
-  float h1=smoothstep(.185,.145,length((q-c-vec2(-.22,.27))*vec2(1.,.9))),h2=smoothstep(.09,.06,length(q-c-vec2(.25,-.26)));
+  vec3 a=mix(w,ic,smoothstep(ir+e3,ir-e3,d));a=mix(a,vec3(.012,.009,.012),smoothstep(pr+e3,pr-e3,d));
+  float h1=smoothstep(.165+e2,.165-e2,length((q-c-vec2(-.22,.27))*vec2(1.,.9))),h2=smoothstep(.075+e1,.075-e1,length(q-c-vec2(.25,-.26)))*.0056/(.0056+eh*eh*.5);
   s.alb=a;s.rough=.12;s.coat=1.;s.sss=.15;s.rim=0.;
   /* lids */
   float lt=smoothstep(top-aw,top+aw,q.y),lb=smoothstep(bot+aw,bot-aw,q.y),ld=max(lt,lb);
@@ -71,7 +71,7 @@ TF.pattern('guest_eye', `
   s.emit=vec3(1.25)*(h1+h2*.7)*(1.-ld)*(1.-line);
   s.alb=mix(s.alb,lid,ld);s.rough=mix(s.rough,.55,ld);s.coat=mix(1.,0.,ld);s.sss=mix(.15,.55,ld);
   s.alb=mix(s.alb,vec3(.028,.014,.012),line);s.coat*=1.-line;s.rough=mix(s.rough,.6,line);
-  s.alb=mix(s.alb,skin*.80,smoothstep(.95,.99,r)*(1.-line)*(1.-lt));s.coat*=1.-smoothstep(.95,.99,r);}`, { vert: SQ + `
+  {float re=smoothstep(.97-max(.02,ew),.97+max(.02,ew),r);s.alb=mix(s.alb,skin*.80,re*(1.-line)*(1.-lt));s.coat*=1.-re;}}`, { vert: SQ + `
  float aux=aU.x,auy=aU.y;
  if(aux>15.){float sd=aux<28.?-1.:1.,k=aux-(sd<0.?20.:30.);float dy=(sd<0.?aI.x:aI.y)*.055+aI.z*(k-.42)*.10;p.y+=dy;p.z-=max(0.,dy)*.35;p+=n*aI.w*.012*(vh(aP*40.)-.3);}
  else{${LID} float kc=clamp(cl,0.,1.);p-=n*.036*kc*max(0.,1.-dot(q,q));n=normalize(mix(n,normalize(p),.8*kc));p+=n*.012*max(smoothstep(top-.06,top+.08,q.y),smoothstep(bot+.06,bot-.08,q.y));}` });
@@ -85,27 +85,27 @@ TF.pattern('guest_arm', `
   vec3 rf=abs(Fd.y)<.9?vec3(0,1,0):vec3(0,0,1);vec3 r0=normalize(rf-Fd*dot(rf,Fd)),q0=cross(Fd,r0);vec3 Y=r0*cos(uP2.w)+q0*sin(uP2.w),X=cross(Y,Fd);p=H+X*p.x+Y*p.y+Fd*p.z;n=X*n.x+Y*n.y+Fd*n.z;}` });
 /* --- outfits. uP = kind, second colour rgb   uP2 = third colour rgb. vC.a: 1 = printed cloth, .5 = plain cloth, 0 = skin */
 TF.pattern('guest_cloth', `
- s.alpha=1.;s.ao=.45+.55*smoothstep(.25,.85,vO.y);vec3 b=uP.yzw,c3=uP2.rgb,o=vO;int k=int(uP.x+.5);float fr=smoothstep(.02,.08,o.z);float wv=vnoise(vec3(o.x*120.,o.y*120.,o.z*90.));
+ s.alpha=1.;s.ao=.45+.55*smoothstep(.25,.85,vO.y);vec3 b=uP.yzw,c3=uP2.rgb,o=vO;int k=int(uP.x+.5);float fr=smoothstep(.02,.08,o.z);float wv=vnoise(vec3(o.x*120.,o.y*120.,o.z*90.));vec2 gq=vec2(atan(o.x,o.z),o.y),gx=dFdx(gq),gy=dFdy(gq);float px=length(vec2(gx.x,gy.x)),py=length(vec2(gx.y,gy.y));
  if(vC.a<.25){s.alb=vC.rgb*.8;s.sss=.5;s.rough=.52;}
  else if(vC.a<.75){s.alb=vC.rgb*(.68+.14*wv);s.rough=.7;s.sss=0.;s.rim=.4;s.rimc=s.alb*2.;}
  else{s.alb=uCol*(.88+.2*wv);s.rough=.82;s.sss=0.;s.rim=.55;s.rimc=uCol*2.;float h=wv*.2;float ax=abs(o.x);
-  if(k==0||k==5||k==11){vec2 g=vec2(atan(o.x,o.z)*26.,o.y*46.);h=abs(fract(g.x+abs(fract(g.y)-.5)*.6)-.5)*1.6;s.alb*=.80+.35*h;
+  if(k==0||k==5||k==11){vec2 g=vec2(atan(o.x,o.z)*26.,o.y*46.);h=1.6*tri(g.x+.6*tri(g.y,46.*py),26.*px+27.6*py);s.alb*=.80+.35*h;
    if(k==5){vec2 q=vec2(o.x,o.y-.70)*4.6;q.y-=abs(q.x)*.62;float hd=length(q);s.alb=mix(s.alb,b*(.85+.3*h),smoothstep(.5,.46,hd)*fr);s.alb=mix(s.alb,b*(.85+.3*h),step(.5,fract(o.y*9.+.2))*smoothstep(.42,.40,o.y));}
    if(k==11){s.alb=mix(s.alb,b*(.85+.3*h),smoothstep(.62,.66,o.y+.03*sin(o.x*40.)));float st=smoothstep(.012,.007,abs(ax-.06))*step(.68,o.y)*fr;s.alb=mix(s.alb,c3,st);}}
-  else if(k==1){float st=smoothstep(-.12,.12,sin(o.y*62.));s.alb=mix(s.alb,b*(.9+.2*wv),st);}
-  else if(k==2||k==13){float v=smoothstep(.0,.006,(o.y-.52)*.42-ax);if(k==2){s.alb*=1.+1.1*smoothstep(.07,.0,abs(fract(atan(o.x,o.z)*9.)-.5));float lp=smoothstep(0.,.008,(o.y-.50)*.62-ax)*(1.-v);s.alb=mix(s.alb,uCol*.72,lp);h+=lp*2.;}
+  else if(k==1){float st=smoothstep(-.12-31.*py,.12+31.*py,sin(o.y*62.));s.alb=mix(s.alb,b*(.9+.2*wv),st);}
+  else if(k==2||k==13){float v=smoothstep(.0,.006,(o.y-.52)*.42-ax);if(k==2){s.alb*=1.+1.1*smoothstep(.07+9.*px,.0,abs(fract(gq.x*9.)-.5))*.07/(.07+9.*px);float lp=smoothstep(0.,.008,(o.y-.50)*.62-ax)*(1.-v);s.alb=mix(s.alb,uCol*.72,lp);h+=lp*2.;}
    else{v=1.;}
    vec3 sh=c3*(.93+.1*wv);float bt=smoothstep(.011,.007,length(vec2(o.x,fract(o.y*9.)/9.-.055)));if(k==13)sh=mix(sh,vec3(.5,.45,.4),bt);
    float tw=mix(.055,.028,smoothstep(.55,.98,o.y));float ti=smoothstep(tw+.004,tw-.004,ax)*(k==2?1.:0.);sh=mix(sh,b*(.8+.4*step(.5,fract((o.y+o.x)*16.))),ti);if(k==13){float cr=smoothstep(.004,.0,abs(ax-.10-(o.y-.9)*.2)-.003)*step(.7,o.y);sh*=1.-.3*cr;}s.alb=mix(s.alb,sh,v*fr);h+=v*fr*1.5;}
   else if(k==3||k==6){vec2 g=vec2(atan(o.x,o.z)*.42,o.y);
    if(k==3){vec2 q=g*8.5,id=floor(q),f=fract(q)-.5;f+=(vec2(hash21(id),hash21(id+7.))-.5)*.35;float a=atan(f.y,f.x),r=length(f);float pt=smoothstep(.02,-.02,r-.27*(.72+.28*abs(cos(a*2.5+hash21(id)*6.))));s.alb=mix(s.alb,mix(c3,vec3(1.,.95,.9),hash21(id+3.)*.7),pt);s.alb=mix(s.alb,vec3(.95,.72,.15),smoothstep(.09,.06,r));}
-   else{vec2 q=g*vec2(9.,18.);float rw=floor(q.y),best=0.;for(int j=1;j>=-1;j--){float ry=rw+float(j);vec2 f=vec2(fract(q.x+mod(ry,2.)*.5)-.5,(q.y-ry)*.5);float r=length(f);if(f.y>=0.&&r<.52)best=smoothstep(.05,.0,abs(fract(r*5.8)-.5)-.17);}s.alb=mix(s.alb,b,best*.85);}
+   else{vec2 q=g*vec2(9.,18.);float rw=floor(q.y),best=0.;for(int j=1;j>=-1;j--){float ry=rw+float(j);vec2 f=vec2(fract(q.x+mod(ry,2.)*.5)-.5,(q.y-ry)*.5);float r=length(f);if(f.y>=0.&&r<.52)best=pulse(r*5.8,.39,5.8*length(vec2(dot(f,gx*vec2(3.78,9.)),dot(f,gy*vec2(3.78,9.))))/max(r,.02));}best=mix(best,.34,smoothstep(.2,.4,9.*max(.42*px,py)));s.alb=mix(s.alb,b,best*.85);}
    float e=o.x-(o.y-.80)*.62;float e2=-o.x-(o.y-.80)*.62;float cl=max(smoothstep(.052,.046,abs(e))*step(.5,o.y),smoothstep(.052,.046,abs(e2))*step(.74,o.y))*fr;float un=smoothstep(.0,.005,(o.y-.80)*.62-ax-.03)*fr;s.alb=mix(s.alb,k==3?b:c3,cl);h+=cl*2.;s.alb=mix(s.alb,vec3(.95,.93,.9),un);}
   else if(k==4){float n=fbm(o*14.);s.alb=uCol*(.7+.6*n);s.rough=.30;s.rim=.2;h=n*2.5;float v=smoothstep(0.,.006,.05+(o.y-.5)*.24-ax)*fr;vec3 sh=c3*(.9+.2*wv);vec2 q=vec2(o.x,o.y-.72)*9.;float sk=smoothstep(.03,-.03,abs(length(q)-.55)-.09)+smoothstep(.05,0.,abs(q.x+q.y*.3)-.07)*step(abs(q.y),.8);sh=mix(sh,b,min(1.,sk));s.alb=mix(s.alb,sh,v);s.rough=mix(s.rough,.85,v);
-   float zp=smoothstep(.013,.006,abs(.05+(o.y-.5)*.24-ax))*fr;s.alb=mix(s.alb,vec3(.75),zp);s.metal=zp;h+=zp*step(.5,fract(o.y*50.))*2.;}
+   float zp=smoothstep(.013,.006,abs(.05+(o.y-.5)*.24-ax))*fr;s.alb=mix(s.alb,vec3(.75),zp);s.metal=zp;h+=zp*2.*mix(.5,pulse(o.y*50.+.25,.5,50.*py),step(50.*py,1.));}
   else if(k==7){vec2 g=vec2(atan(o.x,o.z)*.42,o.y)*5.5,id=floor(g),f=fract(g)-.5;float a=hash21(id)*6.28;f=mat2(cos(a),-sin(a),sin(a),cos(a))*f;float ang=atan(f.y,f.x),r=length(f);float lf=smoothstep(.03,-.03,r-.46*pow(abs(cos(ang*2.)),.45)*(.8+.2*cos(ang*14.)));s.alb=mix(s.alb,b,lf);float fl=smoothstep(.02,-.02,r-.19*(.75+.25*cos(ang*5.)));s.alb=mix(s.alb,c3,fl);s.alb=mix(s.alb,vec3(1.,.75,.1),smoothstep(.06,.03,r));
    float v=smoothstep(.0,.005,(o.y-.76)*.55-ax)*fr;s.alb=mix(s.alb,vec3(.93),v);}
-  else if(k==8){float e=o.x+.10;s.alb*=1.-.35*smoothstep(.006,.0,abs(e))*fr;vec2 q=vec2(ax-.095,fract(o.y*6.5)/6.5-.077);float r=length(q);float bt=smoothstep(.022,.018,r)*fr*step(.4,o.y)*step(o.y,.98);s.alb=mix(s.alb,b,bt);s.rough=mix(s.rough,.2,bt);s.metal=bt;h+=bt*4.;float pp=smoothstep(.008,.004,abs(ax-.17+.05*sin(o.y*4.)))*fr;s.alb=mix(s.alb,c3,pp);}
+  else if(k==8){float e=o.x+.10;s.alb*=1.-.35*smoothstep(.006,.0,abs(e))*fr;vec2 q=vec2(ax-.095,fract(o.y*6.5)/6.5-.077);float r=length(q),be=max(.002,py);float bt=smoothstep(.02+be,.02-be,r)*fr*step(.4,o.y)*step(o.y,.98);s.alb=mix(s.alb,b,bt);s.rough=mix(s.rough,.2,bt);s.metal=bt;h+=bt*4.;float pp=smoothstep(.008,.004,abs(ax-.17+.05*sin(o.y*4.)))*fr;s.alb=mix(s.alb,c3,pp);}
   else if(k==9){float v=smoothstep(.0,.006,(o.y-.55)*.45-ax)*fr;float lp=smoothstep(0.,.008,(o.y-.50)*.72-ax)*(1.-v)*fr;s.alb*=1.-.13*lp;h+=lp*2.;s.alb=mix(s.alb,b*(.9+.2*step(.5,fract(o.y*13.))),v);vec2 q=vec2(o.x-.17,o.y-.62);float pk=max(abs(q.x)-.055,abs(q.y)-.05);s.alb*=1.-.3*smoothstep(.006,.0,abs(pk))*fr;for(int j=0;j<3;j++){float px=abs(q.x+.03-float(j)*.028);float pn=smoothstep(.009,.006,px)*step(.04,q.y)*step(q.y,.10)*fr;s.alb=mix(s.alb,j==0?vec3(.9,.1,.1):j==1?vec3(.1,.3,.9):vec3(.1,.6,.3),pn);}}
   else if(k==10){vec2 q=vec2(atan(o.x,o.z)*18.,o.y*42.);q.x+=mod(floor(q.y),2.)*.5;vec2 id=floor(q);float hs=hash21(id);float sq=smoothstep(.5,.4,length(fract(q)-.5));s.alb=mix(uCol,b,smoothstep(.45,.95,o.y))*(.7+.6*hs);s.metal=.5*sq;s.rough=.28;s.N=normalize(s.N+(vec3(hs,hash21(id+4.),hash21(id+9.))-.5)*.55*sq);h=sq;s.emit+=s.alb*pow(max(0.,sin(uTime*2.+hs*40.)),24.)*.8*sq;}
   else if(k==12){vec2 q=vec2(atan(o.x,o.z)*3.9,o.y*11.8);q.x+=mod(floor(q.y),2.)*.5;s.alb=mix(s.alb,b,smoothstep(.27,.23,length(fract(q)-.5)));float e=o.x*.80+(o.y-.68)*.60;float sa=smoothstep(.074,.068,abs(e))*fr;vec3 gc=c3;gc*=.85+.3*smoothstep(.3,.7,sin(o.x*60.+o.y*30.)*.5+.5);gc=mix(gc,vec3(1.,.95,.8),smoothstep(.006,.002,abs(abs(e)-.060)));s.alb=mix(s.alb,gc,sa);s.rough=mix(s.rough,.3,sa);h+=sa*3.;}
@@ -350,10 +350,12 @@ class Seat {
   /* where the mouth is before any animation ran (headless tests) */
   mouthBase() { const c = this.c; return [this.x, this.by + c.s * (1.475 + MY - .04), this.z + c.s * .50]; }
 }
-const xs = n => { const sp = Math.min(1.55, 6.2 / Math.max(1, n - 1)); return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * sp); };
+/* on a narrow grill the guests sit closer together */
+const xs = n => { const sp = Math.min(1.55, 6.2 / Math.max(1, n - 1)) * TF.GRILL.fx; return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * sp); };
 const place = (cs, pos) => { for (const s of list) { dropMeal(s); if (s.g) { s.g.root.remove(); if (s.g.bub) s.g.bub.n.visible = false; } } const seen = {}; const l = cs.map((c, i) => { const n = seen[c.id] = (seen[c.id] || 0) + 1; return new Seat(c, i, pos[i][0], pos[i][1], c.id + '#' + n); }); list = TF.guests.list = l; TF.root.add(root); mood = .45; toss = null; aim = throwing = 0; };
 
 /* a glazed plate in front of every seat (one instanced draw) */
+TF.on('field', () => { if (!list.length || !list.every(s => s.z === SEAT_Z)) return; const X = xs(list.length); list.forEach((s, i) => { s.x = X[i]; s.mw = null; if (s.g) { s.g.root.pos[0] = s.x; s.g.root.rot[1] = -s.x * .055; } }); setPlates(); });
 let plates = null; const setPlates = () => { if (!plates) { const g = paint(G.lathe([[0, 0], [.20, 0], [.215, .008], [.30, .026], [.335, .036], [.345, .042], [.335, .046], [.29, .036], [.215, .020], [.19, .018], [0, .018]], 30), '#f4efe4', .4); g.each(k => { const q = Math.hypot(g.p[k], g.p[k + 2]), c = q > .325 ? TF.lin('#27457c') : q > .195 && q < .235 && g.p[k + 1] > .012 ? TF.lin('#7f9cc4') : null; if (c) for (let i = 0; i < 3; i++) g.c[k / 3 * 4 + i] = c[i]; }); plates = TF.node({ name: 'guest-plates', geo: g, mat: mats().hair }); root.add(plates); } plates.visible = list.length > 0 && list.every(s => s.z === SEAT_Z); if (plates.visible) plates.instances(list.map(s => ({ pos: [s.x, .024, PLATE_Z], rot: [0, s.i, 0], scale: Math.min(1, list.length > 5 ? .92 : 1) }))); };
 /* ---------- meals ---------- */
 const copy = n => { const c = TF.node({ geo: n.geo, mat: n.mat, pos: n.pos.slice(), rot: n.rot.slice(), scale: n.scl.slice(), visible: n.visible, tint: n.tint, shadow: n.shadow, reflect: false }); if (n.inst) { c.inst = n.inst; c.instN = n.instN; c.instDirty = true; } if (n.fixed) c.fixed = n.fixed; n.kids.forEach(k => c.add(copy(k))); return c; };
@@ -519,7 +521,7 @@ const animate = (s, dt) => {
   if (!eating) g.chop.visible = false; const bt = eating && ml && ml.t > .4 && ml.t < 1.02 && tip; g.bite.visible = !!bt; if (bt) { g.bite.pos[0] = tip[0]; g.bite.pos[1] = tip[1]; g.bite.pos[2] = tip[2]; TF.setColor(g.bite.mat, FOODCOL[ml.id] || '#d8a860'); }
 
   /* --- bubbles --- */
-  if (s.sayT > 0) s.sayT -= dt; const wantB = s.sayT > 0 ? ['say', s.sayS] : s.wantId ? ['want', s.wantId] : null, B = g.bub; if (wantB || (B && B.k > .01)) { const bb = B || bubble(g); if (wantB && (!bb.cur || bb.cur[0] !== wantB[0] || bb.cur[1] !== wantB[1])) { if (bb.k < .05 || !bb.cur) drawBubble(g, wantB[0], wantB[1]); else bb.k = Math.max(0, bb.k - dt * 14); } else bb.k = C(bb.k + (wantB ? dt * 5 : -dt * 8)); const k = wantB ? TF.ease.back(bb.k) : bb.k, z = Math.max(.001, k * (TF.opt.bigText ? 1.5 : 1.22)); bb.n.visible = bb.k > .01; bb.n.scl = [z, z, z]; const y = s.top + sp.y.x + .24 * z + .02 * Math.sin(t * 3), E = TF.cam.eye; bb.n.pos = [s.x + (bb.cur && bb.cur[0] === 'say' ? -s.x * .03 : 0), y, s.z + .30]; bb.n.rot = [-Math.atan2(E[1] - y, E[2] - s.z), 0, 0]; }
+  if (s.sayT > 0) s.sayT -= dt; const wantB = s.sayT > 0 ? ['say', s.sayS] : s.wantId ? ['want', s.wantId] : null, B = g.bub; if (wantB || (B && B.k > .01)) { const bb = B || bubble(g); if (wantB && (!bb.cur || bb.cur[0] !== wantB[0] || bb.cur[1] !== wantB[1])) { if (bb.k < .05 || !bb.cur) drawBubble(g, wantB[0], wantB[1]); else bb.k = Math.max(0, bb.k - dt * 14); } else bb.k = C(bb.k + (wantB ? dt * 5 : -dt * 8)); const k = wantB ? TF.ease.back(bb.k) : bb.k, flat = TF.gl.h <= 480 && TF.gl.w > TF.gl.h, z = Math.max(.001, k * (flat ? TF.opt.bigText ? 1.15 : .95 : TF.opt.bigText ? TF.GRILL.fx > .95 ? 1.5 : Math.min(1.5, 7.4 * TF.GRILL.fx / Math.max(3, list.length) + .3) : 1.22)); bb.n.visible = bb.k > .01; bb.n.scl = [z, z, z]; const y = (flat ? .06 : s.top + sp.y.x) + .24 * z + .02 * Math.sin(t * 3), E = TF.cam.eye; bb.n.pos = [s.x + (bb.cur && bb.cur[0] === 'say' ? -s.x * .03 : 0), y, flat ? s.z + .98 : s.z + .30]; bb.n.rot = [-Math.atan2(E[1] - y, E[2] - s.z), 0, 0]; }
 };
 
 /* a guest's mouth opens and closes on a 1.6 s cycle, each seat offset, so a throw has a right moment */

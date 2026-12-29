@@ -17,7 +17,7 @@ float g1=mix(.5,vnoise(vec3(q.x*.9,q.y*26.,1.)),smoothstep(1.,.3,fw*26.));
 float g2=mix(.5,vnoise(vec3(q.x*2.6,q.y*84.,7.)),smoothstep(1.2,.3,fw*84.));
 float grain=g1*.5+g2*.5;
 float wide=fbm(vec3(q*1.35,3.));float fine=fbm(vec3(q*vec2(5.,7.),9.));
-float e=length((q-vec2(0.,-.3))/vec2(2.75,1.12))+(wide-.45)*.42;
+float e=length((q-vec2(0.,-.3))/vec2(2.75*(1.-uP.w),1.12))+(wide-.45)*.42;
 float season=smoothstep(1.12,.35,e)*(.55+.6*fine);
 float scr=0.;for(int i=0;i<2;i++){float a=.10+float(i)*2.75;vec2 r=vec2(cos(a)*q.x+sin(a)*q.y,-sin(a)*q.x+cos(a)*q.y)*vec2(.6,6.)+float(i)*13.;r.y+=sin(r.x*1.1)*.9;float id=floor(r.y);float on=step(.80,hash21(vec2(id,floor(r.x+hash21(vec2(id,2.))*5.))));scr+=on*smoothstep(.03+fw*6.,.0,abs(fract(r.y)-.5))*smoothstep(0.,.25,fract(r.x))*smoothstep(1.,.7,fract(r.x));}
 vec3 steel=vec3(.50,.505,.52)*(.55+.9*grain);
@@ -25,7 +25,7 @@ steel=mix(steel,vec3(.14,.088,.055)*(.55+.95*grain),season*.62);
 vec3 band=mix(vec3(1.,.74,.38),vec3(.62,.30,.52),smoothstep(.86,1.,e));band=mix(band,vec3(.28,.42,.86),smoothstep(.98,1.12,e));
 steel=mix(steel,steel*band*1.9,smoothstep(.72,.9,e)*smoothstep(1.32,1.1,e)*(.50+.3*heat));
 steel+=scr*.06*(1.-season*.4);
-float edge=min(3.3-abs(q.x),1.5-abs(q.y));steel*=mix(.55,1.,smoothstep(0.,.16,edge));
+float edge=min(3.3*(1.-uP.w)-abs(q.x),1.5-abs(q.y));steel*=mix(.55,1.,smoothstep(0.,.16,edge));
 float film=smoothstep(.34,.82,fbm(vec3(q*1.5,uTime*.02))+oil*.2-.06)*oil;
 s.alb=mix(vec3(.3),steel,top);
 s.rough=clamp(.27+.16*(1.-grain)+season*.10-film*.2,.07,.6);s.metal=1.;
@@ -33,7 +33,7 @@ s.N=normalize(s.N+vec3((fine-.5)*.03*film,0.,(grain-.5)*.09+scr*.02)*top);
 float nv0=max(0.,dot(s.N,V));vec3 R=vec3(0);float on=0.;
 for(int i=-2;i<=2;i++){float k=float(i);vec4 r=refl(vec3(s.N.x*.6+(fine-.5)*.012,0.,s.N.z*.7+k*(.028+.05*s.rough)),s.rough*(.62+.12*abs(k)));R+=r.rgb*(.3-.07*abs(k));on=r.a;}
 R=min(R,vec3(6.));
-s.emit+=R*uP2.rgb*(s.alb*1.25+.05+film*.10)*uP.z*(1.+.8*pow(1.-nv0,4.))*top*on;
+s.emit+=R*uP2.rgb*(s.alb*1.25+.05+film*.10)*uP.z*(1.+.8*pow4(1.-nv0))*top*on;
 s.ao=mix(1.,.34,on*top);
 /* direct lamps must not burn a hotspot into the playing area: a mostly diffuse, wide response; the mirror image above does the shine */
 s.alb*=mix(1.,mix(.34,.17,on),top);s.metal=mix(.6,.35*(1.-on),top);s.rough=max(s.rough,.52);
@@ -44,16 +44,16 @@ s.emit+=vec3(1.,.20,.035)*heat*warm*warm*br*.050*top;
 /* counter around the grill. uP = mode (0 lacquer, 1 wood, 2 granite), ornament, reflection, -   uP2.rgb = inlay colour */
 TF.pattern('set_counter', `
 vec3 vc=vC.rgb;s.alb=uCol*vc;vec2 q=vW.xz;float up=smoothstep(.6,.95,s.N.y);float md=uP.x;
-float l=max(abs(q.x)-3.49,abs(q.y)-1.69);float gold=0.;float aa=fwidth(l)+.001;
+float gx=3.49*(1.-uP.w);float l=max(abs(q.x)-gx,abs(q.y)-1.69);float gold=0.;float aa=fwidth(l)+.001;
 gold=smoothstep(.012+aa,.012,abs(l-.10))+smoothstep(.005+aa,.005,abs(l-.15));
 if(md<.5){float n=fbm(vec3(q*3.,1.));s.alb*=.8+.4*n;
- if(uP.y>0.){vec2 w=q*vec2(5.,5.);float d=9.;for(int j=0;j<2;j++){vec2 g=w+vec2(float(j)*.5,float(j)*.5);vec2 f=fract(g)-vec2(.5,0.);float r=length(f);d=min(d,r<.5?r:9.);}
-  float wv=d<.5?smoothstep(.045,.015,abs(fract(d*6.)-.5)*.17):0.;float m=smoothstep(.22,.3,l)*smoothstep(.95,.5,l+n*.5);gold=max(gold,wv*m*uP.y);}
-}else if(md<1.5){float pl=abs(q.x)>3.5&&q.y>-1.69?q.x:q.y;float al=abs(q.x)>3.5&&q.y>-1.69?q.y:q.x;float id=floor(pl*2.6);float ring=fbm(vec3(al*.55+id*7.,pl*7.,id));float g=.5+.5*sin(ring*42.);
+ if(uP.y>0.){vec2 w=q*vec2(5.,5.),wx=dFdx(w),wy=dFdy(w),fd=vec2(0,1);float d=9.;for(int j=0;j<2;j++){vec2 g=w+vec2(float(j)*.5,float(j)*.5);vec2 f=fract(g)-vec2(.5,0.);float r=length(f);if(r<.5&&r<d){d=r;fd=f;}}
+  float wv=d<.5?pulse(d*6.,.353,6.*length(vec2(dot(fd,wx),dot(fd,wy)))/max(d,.02)):0.;float m=smoothstep(.22,.3,l)*smoothstep(.95,.5,l+n*.5);gold=max(gold,wv*m*uP.y);}
+}else if(md<1.5){float pl=abs(q.x)>gx+.01&&q.y>-1.69?q.x:q.y;float al=abs(q.x)>gx+.01&&q.y>-1.69?q.y:q.x;float id=floor(pl*2.6);float ring=fbm(vec3(al*.55+id*7.,pl*7.,id));float g=.5+.5*sin(ring*42.)*snc(6.685*pxl(ring));
  s.alb*=(.72+.30*g)*(.85+.3*hash21(vec2(id,4.)))*(.8+.4*vnoise(vec3(al*3.,pl*90.,2.)));s.rough+=.1*g;s.alb*=mix(.35,1.,smoothstep(.0,.02,.5-abs(fract(pl*2.6)-.5)));gold*=.5;
 }else{float n=fbm(vec3(q*9.,2.));float c=hash21(floor(q*70.));s.alb*=.6+.9*n;s.alb+=step(.965,c)*.10;gold=max(gold,step(.9955,hash21(floor(q*46.)+3.))*.8);}
 gold*=up;s.alb=mix(s.alb,uP2.rgb,gold);s.metal=mix(s.metal,1.,gold);s.rough=mix(s.rough,.25,gold);
-float nv0=max(0.,dot(s.N,V));vec4 r=refl(s.N,.10+s.rough*.55);s.emit+=min(r.rgb,vec3(5.))*(.05+.75*pow(1.-nv0,3.)+gold*.35)*uP.z*up*r.a;s.ao=mix(1.,.55,r.a*up)*vC.a;float led=smoothstep(1.5,1.7,q.y);s.coat*=1.-.9*led;s.rough=mix(s.rough,max(s.rough,.5),led);
+float nv0=max(0.,dot(s.N,V));vec4 r=refl(s.N,.10+s.rough*.55);s.emit+=min(r.rgb,vec3(5.))*(.05+.75*cube(1.-nv0)+gold*.35)*uP.z*up*r.a;s.ao=mix(1.,.55,r.a*up)*vC.a;float led=smoothstep(1.5,1.7,q.y);s.coat*=1.-.9*led;s.rough=mix(s.rough,max(s.rough,.5),led);
 `);
 
 /* every static structure. uP = grain (0 plain,1 timber,2 wet), noise scale, noise amount, darken towards the ground */
@@ -91,7 +91,7 @@ float nv0=max(0.,dot(s.N,V));
 if(uP.x<.5){vec3 t=texture(uMap,vU+vec2(h*.012,h*.05)).rgb;float f=vnoise(vec3(vW.x*5.+uTime*.5,vW.z*11.,uTime*1.1));
  s.alb=uP2.rgb;s.rough=.16;s.N=normalize(vec3(h*.22,1.,(f-.5)*.3));s.emit=uEmit*(t*uP.z*(.35+1.5*smoothstep(.42,.8,f+h*.3))+uP2.rgb*(.4+.8*smoothstep(.0,.5,h)));}
 else{vec2 c=vW.xz*vec2(1.5,2.2);c.x+=.5*step(1.,mod(c.y,2.));vec2 g=abs(fract(c)-.5);float jo=smoothstep(.44,.49,max(g.x,g.y));float pud=smoothstep(.40,.58,fbm(vec3(vW.xz*.7,2.)));
- float ring=0.;vec2 rx=vec2(0);if(uP.w>0.){for(int i=0;i<2;i++){vec2 w=vW.xz*(2.2+float(i))+float(i)*7.;vec2 id=floor(w);float hh=hash21(id);float t=fract(uTime*1.1+hh);vec2 o=fract(w)-.5-(vec2(hash21(id+3.),hash21(id+9.))-.5)*.4;float d=length(o);float r=smoothstep(.05,.0,abs(d-t*.38))*(1.-t);ring+=r;rx+=o*r;}}
+ float ring=0.;vec2 rx=vec2(0),wx=dFdx(vW.xz),wy=dFdy(vW.xz);if(uP.w>0.){for(int i=0;i<2;i++){vec2 w=vW.xz*(2.2+float(i))+float(i)*7.;vec2 id=floor(w);float hh=hash21(id);float t=fract(uTime*1.1+hh);vec2 o=fract(w)-.5-(vec2(hash21(id+3.),hash21(id+9.))-.5)*.4;float d=length(o);float aw=length(vec2(dot(o,wx),dot(o,wy)))/max(d,.03)*(2.2+float(i));float r=smoothstep(.05+aw,.0,abs(d-t*.38))*(1.-t)*.05/(.05+aw);ring+=r;rx+=o*r;}}
  vec3 t=texture(uMap,vU+vec2(h*.010+rx.x*.05,h*.030+rx.y*.08)).rgb;s.alb=uP2.rgb*(1.-.6*jo);s.rough=mix(.5,.08,pud);
  s.emit=uEmit*t*uP.z*mix(.30*(1.-.6*jo),1.,pud)+ring*uP.w*vec3(.30,.36,.5)*.25;}
 `);
@@ -109,7 +109,7 @@ if(uP.x<.5){vec3 n=abs(s.N);float sd=vI.a;float a=n.x>.5?vW.z:vW.x;vec2 c=vec2(a
  s.alb=mix(col,uFog.rgb,hz);s.alpha=1.;}
 else{float ln=vU.y*4.;float L=floor(ln);float dir=L<2.?1.:-1.;float x=vU.x*uP.y-dir*uTime*uP.z*(1.+.25*hash21(vec2(L,1.)))+L*3.7;float id=floor(x),f=fract(x)-.5;float on=step(.38,hash21(vec2(id,L)));
  float y=fract(ln)-.5;float car=exp(-f*f*70.)*exp(-y*y*16.)*on;vec3 cc=dir>0.?vec3(1.,.86,.62):vec3(1.,.10,.06);
- float lamp=exp(-pow(fract(vU.x*uP.y*.5)-.5,2.)*500.)*smoothstep(.86,.99,abs(vU.y-.5)*2.);
+ float lamp=exp(-sqr(fract(vU.x*uP.y*.5)-.5)*500.)*smoothstep(.86,.99,abs(vU.y-.5)*2.);
  s.alb=mix(uCol*(.7+.3*step(.06,abs(ln-2.)))+cc*car*uP2.x+vec3(1.,.7,.35)*lamp*2.2,uFog.rgb,hz*.7);}
 s.alb*=uEmit;s.emit=vec3(0);
 `);
@@ -121,8 +121,8 @@ if(md<.5){s.ao=1.;s.alb*=.75+.5*vnoise(vO*3.);}
 else if(md<1.5){s.alb*=texture(uMap,vU).rgb;s.ao=.65+.35*vU.y;}
 else if(md<2.5){s.alpha*=smoothstep(0.,.25,vU.y)*smoothstep(1.,.5,vU.y);}
 else if(md<3.5){float r=length(vU-.5)*2.;float sd=fract(vI.a*7.7);float b=.5+.5*sin(uTime*(.8+sd*1.8)+sd*60.);s.alpha=uMR.z*(exp(-r*r*7.)+.6*exp(-r*r*50.)-.004)*mix(1.,b*b,uP.w);}
-else if(md<4.5){float f=pow(1.-max(0.,dot(s.N,V)),2.2);s.emit=uP2.rgb*f*smoothstep(-.4,.7,s.N.y)*(.7+.3*sin(uTime*2.+vW.x));s.ao=.8;}
-else if(md<5.5){float e=abs(dot(s.N,V));s.alpha*=pow(vU.y,1.6)*e*e*smoothstep(0.,.12,vU.y)*(.85+.15*vnoise(vec3(vW.xy*1.5,uTime*.4)));}
+else if(md<4.5){float f=pow(max(0.,1.-max(0.,dot(s.N,V))),2.2);s.emit=uP2.rgb*f*smoothstep(-.4,.7,s.N.y)*(.7+.3*sin(uTime*2.+vW.x));s.ao=.8;}
+else if(md<5.5){float e=abs(dot(s.N,V));s.alpha*=pow(max(0.,vU.y),1.6)*e*e*smoothstep(0.,.12,vU.y)*(.85+.15*vnoise(vec3(vW.xy*1.5,uTime*.4)));}
 else{vec2 u=vU;float n=fbm(vec3(u.x*7.+uTime*.10,u.y*2.6-uTime*.03,uTime*.06+uP2.w));s.alpha*=smoothstep(.35,.85,n)*smoothstep(0.,.3,u.y)*smoothstep(1.,.45,u.y)*smoothstep(0.,.15,u.x)*smoothstep(1.,.85,u.x);}
 `, { vert: `
 float m_=uP.x,sd_=fract(aM0.w*1.373+aM2.w*2.117+aM1.w*.71);
@@ -471,6 +471,7 @@ const frame = dt => {
   if (!paused) { hit = Math.max(0, hit - dt * 1.7); dip = Math.max(0, dip - dt * 1.4); } swell = TF.damp(swell, hit, hit > swell ? 16 : 5, dt); kiai = TF.damp(kiai, kiaiOn ? 1 : 0, kiaiOn ? 7 : 3, dt); house = TF.damp(house, houseTo, 1.6, dt);
   const st = TF.game && TF.game.S, hot = st && !st.noMeter ? TF.clamp((st.meter - 45) / 55) : 0; heatTo = Math.max(.38 + hot * .32, heatTo - dt * .25); TF.set.heat = TF.damp(TF.set.heat, heatTo, 2.5, dt);
   mGrill.p[0] = TF.set.heat * (1 + kiai * .7) + swell * .25; mGrill.p[1] = TF.set.oil; const eb = 1.1 + TF.set.heat * 1.6 + kiai * 2; mEmber.emit[0] = eb; mEmber.emit[1] = .102 * eb; mEmber.emit[2] = .007 * eb;
+  shared.root.scl[0] = GR.fx; mGrill.p[3] = mCounter.p[3] = 1 - GR.fx;
   if (!paused) shared.paw.rot[0] = -.25 + Math.sin(t * 3.2) * .5 * mo;
   if (kit.tick && !paused) kit.tick(dt, t, mo);
   /* back = scenery, face = light on the guests: during kiai the world falls dark but the guests stay readable */

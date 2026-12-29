@@ -50,6 +50,7 @@ class Tower {
 
 /* ---------- the swinging ring: press as it crosses the stack ---------- */
 class Swing extends TF.Verb {
+  get park() { return [this.at[0], this.at[1], this.r + .55]; }
   start() { const D = TF.game.D(), as = TF.opt.assist; this.win = (this.win || .14) * D.win * (as ? 1.35 : 1); this.per = (this.per || 1.7) * D.ring * (as ? 1.15 : 1); this.amp = this.amp || .85; this.dir = this.dir || 1; this.p0 = this.node.pos.slice(); this.r = this.r || .4; }
   /* seconds from the nearest crossing (negative = early) */
   err() { const h = this.per / 2, a = this.t - h / 2; return a - Math.max(0, Math.round(a / h)) * h; }
@@ -57,7 +58,7 @@ class Swing extends TF.Verb {
     const e = this.err(), now = Math.abs(e) <= this.win, c = now ? TF.pal.ready : TF.pal.gold, y = this.y - .12; TF.marks.ring(this.at[0], this.at[1], this.r, { color: c, width: now ? .075 : .04, y, dash: now ? 0 : 14, spin: this.t }); TF.marks.disc(n.pos[0], n.pos[2], this.r * .8, { color: '#000', alpha: .3 });
     const u = C(1 - Math.abs(e) / (this.per / 4)); TF.marks.ring(this.at[0], this.at[1], this.r + (1 - u) * .8, { color: c, width: .03, y, alpha: .25 + .6 * u }); TF.marks.seg([this.at[0] - this.amp, this.at[1]], [this.at[0] + this.amp, this.at[1]], { color: '#ffffff', alpha: .18, width: .018 });
     if (this.t > this.per * 2.6) this.finish({ ok: false, why: 'slow', off: x }); }
-  on(ty) { if (ty !== 'down' || this.t < .1) return; const e = this.err(), a = Math.abs(e); this.finish(a <= this.win ? { ok: true, q: a <= .055 ? 'perfect' : a <= .1 ? 'good' : 'ok', off: this.v * e * .5, err: e } : { ok: false, off: this.node.pos[0] - this.at[0], err: e, why: 'off' }); }
+  on(ty, d) { if (TF.input.thumb && d && d.src === 'ptr') { if (!TF.thumb.tapped(this, ty, () => Math.abs(this.err() - TF.input.lag) <= this.win, .1)) return; } else if (ty !== 'down' || this.t < .1) return; const e = TF.input.due(this.err()), a = Math.abs(e); this.finish(a <= this.win ? { ok: true, q: a <= .055 ? 'perfect' : a <= .1 ? 'good' : 'ok', off: this.v * e * .5, err: e } : { ok: false, off: this.node.pos[0] - this.at[0], err: e, why: 'off' }); }
   bot(b) { if (this.bt === undefined) this.bt = this.per / 4 + (b.lag > .3 ? this.per / 2 : 0) + b.err(.05); if (this.t >= this.bt && !this.bd) { this.bd = 1; b.click(); } }
 }
 
@@ -66,7 +67,7 @@ const chaikin = (p, n) => { for (; n > 0; n--) { const o = [p[0]]; for (let i = 
 /* arc-length lookup: at(s) -> [x, z, heading] */
 const rail = p => { const a = [0]; for (let i = 1; i < p.length; i++) a.push(a[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const len = a[a.length - 1]; return { len, at(s) { s = C(s, 0, len); let i = 0; while (i < a.length - 2 && a[i + 1] < s) i++; const u = (s - a[i]) / Math.max(1e-6, a[i + 1] - a[i]), P = p[i], Q = p[i + 1]; return [L(P[0], Q[0], u), L(P[1], Q[1], u), Math.atan2(Q[0] - P[0], Q[1] - P[1])]; } }; };
 /* a kerb of lane from the slot, round the front of the grill, up through a gap between the cooking slots to the guest */
-const lane = (d, g) => { const p = TF.guests.plate(g), gaps = [-3.0, -1.53, 0, 1.53, 3.0], sx = d.x, gx = gaps.reduce((b, x) => Math.abs(x - p[0]) + .12 * Math.abs(x - sx) < Math.abs(b - p[0]) + .12 * Math.abs(b - sx) ? x : b), s = Math.sign(gx - sx) || 1; return chaikin([[sx, d.z], [sx + s * .05, -.05], [sx + s * .25, .62], [(sx + gx) / 2, .3 + .5 * Math.min(1, Math.abs(gx - sx) / 2)], [gx - s * .1, .62], [gx, -.1], [gx, -.95], [L(gx, p[0], .8), -1.42]], 3); };
+const lane = (d, g) => { const p = TF.guests.plate(g), Z = TF.SLOTS, gaps = [(Z[0][0] + Z[1][0]) / 2, 0, (Z[2][0] + Z[3][0]) / 2].concat(TF.GRILL.fx > .95 ? [-3.0, 3.0] : []), sx = d.x, gx = gaps.reduce((b, x) => Math.abs(x - p[0]) + .12 * Math.abs(x - sx) < Math.abs(b - p[0]) + .12 * Math.abs(b - sx) ? x : b), s = Math.sign(gx - sx) || 1; return chaikin([[sx, d.z], [sx + s * .05, -.05], [sx + s * .25, .62], [(sx + gx) / 2, .3 + .5 * Math.min(1, Math.abs(gx - sx) / 2)], [gx - s * .1, .62], [gx, -.1], [gx, -.95], [L(gx, p[0], .8), -1.42]], 3); };
 
 const SLIP = ['Slipped!', 'Rolling away!', 'Come back!', 'Freedom!'];
 /* a ring escapes: rolls away on its edge */
@@ -100,7 +101,7 @@ TF.routine({ id: 'onion', name: 'Onion Volcano', jp: '玉葱', blurb: 'Chop, sta
       k.land('Onion Chop', 5 * c.score + 1, { q: c.q, at: [st[0], .8, st[1]], quiet: c.q !== 'perfect' });
 
       /* rings pop out of the slabs and land in a fan around the stage */
-      const loose = Array.from({ length: NMAX }, (_, i) => { const n = bag.add(T.ring(i)); n.idx = i; n.pos = [st[0], .4, st[1]]; const s = i % 2 ? 1 : -1, r = Math.floor(i / 2); n.home = [st[0] + s * (1.1 + r * .52), 0, st[1] + .42 - r * .06]; n.scale = .01; return n; });
+      const loose = Array.from({ length: NMAX }, (_, i) => { const n = bag.add(T.ring(i)); n.idx = i; n.pos = [st[0], .4, st[1]]; const s = i % 2 ? 1 : -1, r = Math.floor(i / 2); n.home = TF.GRILL.fx > .95 ? [st[0] + s * (1.1 + r * .52), 0, st[1] + .42 - r * .06] : [st[0] + s * (1.1 + r * .3), 0, st[1] + (r & 1 ? -.24 : .42)];   /* two staggered rows on a narrow grill */ n.scale = .01; return n; });
       K.sfx('pop', { pitch: 1.3 }); yield k.anim(.42, u => { const e = C(u * 2.6); slabs.forEach((n, j) => { n.scl = [1 - e + .001, 1 - e + .001, 1 - e + .001]; n.pos[1] = Math.sin(e * 1.6) * .25; }); loose.forEach((n, i) => { const v = C(u * 1.45 - .06 * i); n.pos = TF.arc([st[0], .35, st[1]], n.home, 1.1 + .1 * i, v); n.scale = E.back(C(v * 2)) + .001; n.rot = [TAU * v, i, 0]; }); }, t => t); loose.forEach(n => { n.rot = [0, n.rot[1], 0]; n.scale = 1; }); bag.del(onion);
 
       /* ---- 1b stack the tower ---- */

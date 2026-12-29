@@ -19,7 +19,7 @@ const dust = (p, n, w = .5, col = '#ffffff') => { if (TF.simming) return; for (l
 /* the big finish everybody gets: fire wall, fireworks, confetti, the room on its feet */
 function* payoff(k, d, name, gain, q) {
   sfx('taiko'); sfx('gong'); hand.lift = 1.1; hand.tilt = -.7;
-  const steps = [[.02, () => { fx('flameWave', [-2.8, .05, -.2], [2.8, .05, -.2]); sfx('whoosh'); }], [.16, () => { fx('confetti', [-2.6, .5, .4], 46); fx('confetti', [2.6, .5, .4], 46); sfx('pop'); k.land(name, gain, { q, big: 1 }); react('all', 'cheer', 1); }], [.32, () => { fx('firework', [-1.5, 2.3, -1.9]); sfx('fire'); }], [.5, () => { fx('firework', [1.5, 2.5, -1.9]); react('all', 'clap', 1); sfx('cheer'); }], [.7, () => { fx('firework', [0, 2.8, -2.1]); fx('confetti', [0, 1.6, -.6], 60); fx('petals', [0, 2.4, -.5], 24); sfx('taiko'); }]];
+  const steps = [[.02, () => { fx('flameWave', [TF.fxd(-2.8), .05, -.2], [TF.fxd(2.8), .05, -.2]); sfx('whoosh'); }], [.16, () => { fx('confetti', [TF.fxd(-2.6), .5, .4], 46); fx('confetti', [TF.fxd(2.6), .5, .4], 46); sfx('pop'); k.land(name, gain, { q, big: 1 }); react('all', 'cheer', 1); }], [.32, () => { fx('firework', [-1.5, 2.3, -1.9]); sfx('fire'); }], [.5, () => { fx('firework', [1.5, 2.5, -1.9]); react('all', 'clap', 1); sfx('cheer'); }], [.7, () => { fx('firework', [0, 2.8, -2.1]); fx('confetti', [0, 1.6, -.6], 60); fx('petals', [0, 2.4, -.5], 24); sfx('taiko'); }]];
   let i = 0; TF.cam.shot({ eye: [0, 2.7, 5.1], at: [0, .9, -1.6], fov: 50 }, 1.35, .35); if (TF.chef.pose) TF.chef.pose('victory', 1.6);
   yield k.wait(1.35, (u, dt) => { const t = u; while (i < steps.length && t >= steps[i][0]) steps[i++][1](); hand.twirl = E.out(u) * TAU * 3; for (const s of [-1, 1]) if (Math.random() < .1) fx('sparks', [s * 2.9, .1, .3], 4, '#ffd070'); }); hand.twirl = hand.lift = hand.tilt = 0;
 }
@@ -112,7 +112,7 @@ TF.routine({
   id: 'mochi', name: 'Mochi Tower', jp: '焼き餅', course: 'dessert', blurb: 'Puff each one, let go before it bursts, stack them and torch.', cook: [], ringR: .6, tick: meltTick,
   prep: safe(function* (k, d, P) {
     d.node.pos = [X, 0, Z]; const ng = Math.min(6, TF.guests.count()), ms = MX.map((x, i) => { const n = mk('mochi'); n.pos = [x, 0, 0]; n.cook(0, 0, d); d.node.add(n); return { n, i, x, ok: false }; }); const S = 1.25; ms.forEach(m => { m.n.scale = S; });
-    const ice = P.add(mk('icecream', { flavor: 'matcha' }), [2.35, 0, .95]); meltStart(d, 16, [ice]); const ring = () => meltRing(d, 2.35, .95, .32);
+    const ice = P.add(mk('icecream', { flavor: 'matcha' }), [TF.fxd(2.35), 0, .95]); meltStart(d, 16, [ice]); const ring = () => meltRing(d, TF.fxd(2.35), .95, .32);
     yield k.wait(.45, u => ms.forEach((m, i) => { const e = E.bounce(C(u * 1.6 - i * .18)); m.n.pos[1] = 1.5 * (1 - e); })); ms.forEach(m => { m.n.pos[1] = 0; RK.squash(m.n, .5); }); sfx('drum', [X, 0, Z]); react('all', 'gasp', .4);
     /* hold to toast: it swells and trembles. let go at the perfect puff */
     let good = 0; for (const m of ms) { const i = m.i, x = X + m.x, lo = [.6, .66, .58, .72][i]; yield RK.settle(.02); RK.rest(m.n); const g = RK.gate(.12);

@@ -14,7 +14,7 @@ const crowd = (kind, s = .6, who = 'all') => { if (TF.guests && TF.guests.react)
 const pose = (n, s) => { if (TF.chef && TF.chef.pose) TF.chef.pose(n, s); };
 const swell = (k, s) => { if (TF.set && TF.set.react) TF.set.react(k, s); };
 const calm = () => TF.opt.motion, noFlash = () => TF.opt.flash;
-const hx = () => C(H.pos[0], -2.6, 2.6), hz = () => C(H.pos[2], .05, 1.05);     // hand position kept on the front row
+const F = x => TF.fxd(x), hx = () => C(H.pos[0], F(-2.6), F(2.6)), hz = () => C(H.pos[2], .05, 1.05);     // hand position kept on the front row
 const at3 = (y = .1) => [hx(), y, hz()];
 /* keep a function running every step for as long as a verb is active */
 const during = (v, fn) => { const u = v.update; v.update = function (dt) { u.call(v, dt); if (!v.done) fn(dt, v); }; return v; };
@@ -40,7 +40,7 @@ let M = null; const mats = () => M || (M = {
 });
 /* swirling tornado skin: uP = [strength, spin angle, heat 0..1, -] */
 TF.pattern('tricks_storm', `float h=vO.y/1.9;float a=atan(vO.z,vO.x);
- float k=0.;for(int i=0;i<2;i++){float f=float(i);k+=pow(.5+.5*sin(a*(2.+f)+h*(17.+f*9.)-uP.y*(1.+f*.35)+f*2.1),4.)*(1.-f*.35);}
+ float k=0.;for(int i=0;i<2;i++){float f=float(i);k+=pow4(.5+.5*sin(a*(2.+f)+h*(17.+f*9.)-uP.y*(1.+f*.35)+f*2.1))*(1.-f*.35);}
  float n=vnoise(vec3(cos(a)*2.2,h*5.-uP.y*.35,sin(a)*2.2));k*=.3+1.3*n;k+=.12*n;
  vec3 c=uP.z<.4?mix(vec3(.16,.42,1.),vec3(1.1,.72,.3),smoothstep(0.,.4,uP.z)):mix(vec3(1.1,.72,.3),mix(vec3(1.9,.75,.08),vec3(1.7,.2,.02),h),smoothstep(.4,.8,uP.z));
  s.emit=c*.8;s.alb=vec3(0.);s.alpha=clamp(k*uP.x*smoothstep(0.,.12,h)*smoothstep(1.,.45,h),0.,1.);`);
@@ -106,7 +106,7 @@ const snap = (q, at, T = .2) => { H.hidden = false; const c = q === 'perfect' ? 
 const star = p => { if (!TF.simming) TF.puff({ pos: p, size: .1, size2: .75, life: .38, color: '#fff3c0', shape: 6, add: true, glow: 3, rot: 0 }); };
 
 /* ================= 2. sequence reader ================= */
-const GAP = .28, RING = ['up', 'right', 'down', 'left'];
+const gap = () => I.thumb ? .4 : .28, RING = ['up', 'right', 'down', 'left'];
 const R = {
   buf: [], at: 0, queue: [], seen: false, path: [], swallow: false, hinted: false, last: null, preT: 0,
   usable: () => Object.values(TF.trickDefs).filter(t => t.seq && G.has(t.id) && (!G.S || G.S.tricks || TF.tricks.owned().includes(t.id))),
@@ -117,15 +117,17 @@ const R = {
   feed(ty, d, late, seen = R.seen) {
     if (ty === 'down') { R.seen = true; R.path = [[I.x, I.y]]; R.swallow = false; return; }
     if (ty === 'move') { if (I.down && R.path.length) { const p = R.path[R.path.length - 1], u = I.rect.height * .012; if (Math.hypot(I.x - p[0], I.y - p[1]) > u && R.path.length < 240) R.path.push([I.x, I.y]); } return; }
-    if (ty === 'up') { if (R.circle()) { R.swallow = true; R.token('circle', late); } R.path = []; return; }
+    if (ty === 'up') { const m = R.circle() ? ['circle'] : R.bend(); if (m) { R.swallow = true; for (const q of m) R.token(q, late); } R.path = []; return; }
     if (ty !== 'tap' && ty !== 'flick' && ty !== 'hold') return;
     const key = d && d.src === 'key' && ty === 'flick';
     if (!key && d && d.src && !seen) return;              // the press belonged to something else
     if (R.swallow && ty !== 'hold') { R.swallow = false; return; }
     if (ty === 'tap' && R.held) { R.held = false; return; } R.held = ty === 'hold';
     R.token(ty === 'flick' ? d.dir : ty, late); },
-  circle() { const p = R.path, n = p.length; if (n < 7) return false; let turn = 0, len = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { x0 = Math.min(x0, p[i][0]); x1 = Math.max(x1, p[i][0]); y0 = Math.min(y0, p[i][1]); y1 = Math.max(y1, p[i][1]); if (i) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (i > 1) { const a = Math.atan2(p[i - 1][1] - p[i - 2][1], p[i - 1][0] - p[i - 2][0]), b = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); let q = b - a; while (q > Math.PI) q -= TAU; while (q < -Math.PI) q += TAU; if (Math.abs(q) < 2.2) turn += q; } } const h = I.rect.height, w = x1 - x0, g = y1 - y0; return Math.abs(turn) > 4.5 && Math.min(w, g) > h * .035 && Math.max(w, g) < h * .75 && len > h * .15; },
-  token(t, late) { if (late) { if (R.queue.length < 3) R.queue.push(t); return; }
+  /* a finger may draw two moves as one bent stroke: down and across, or there and back */
+  bend() { if (!I.thumb || I.now - I.downAt > 1) return null; const p = R.path.concat([[I.x, I.y]]), n = p.length, a = p[0], z = p[n - 1], D = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1]), W = (u, v) => Math.abs(v[0] - u[0]) > Math.abs(v[1] - u[1]) ? (v[0] > u[0] ? 'right' : 'left') : (v[1] > u[1] ? 'down' : 'up'); let s = 0, c = null; for (let i = 1; i < n - 1; i++) { const l = D(a, p[i]) + D(p[i], z); if (l > s) { s = l; c = p[i]; } } if (!c || Math.min(D(a, c), D(c, z)) < 20 || s < D(a, z) * 1.18) return null; const m = [W(a, c), W(c, z)]; return m[0] !== m[1] && R.usable().some(t => R.seqs(t).some(q => q.length === 2 && q[0] === m[0] && q[1] === m[1])) ? m : null; },
+  circle() { const p = R.path, n = p.length; if (n < 7) return false; let turn = 0, len = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { x0 = Math.min(x0, p[i][0]); x1 = Math.max(x1, p[i][0]); y0 = Math.min(y0, p[i][1]); y1 = Math.max(y1, p[i][1]); if (i) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (i > 1) { const a = Math.atan2(p[i - 1][1] - p[i - 2][1], p[i - 1][0] - p[i - 2][0]), b = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); let q = b - a; while (q > Math.PI) q -= TAU; while (q < -Math.PI) q += TAU; if (Math.abs(q) < 2.2) turn += q; } } const h = I.thumb ? 500 : I.rect.height, w = x1 - x0, g = y1 - y0; return Math.abs(turn) > 4.5 && Math.min(w, g) > h * .035 && Math.max(w, g) < h * .75 && len > h * .15; },
+  token(t, late) { if ((late || G.focus) && I.thumb && (t === 'tap' || t === 'up' || t === 'hold')) { const q = G.foodAt(I.fdx, I.fdy); if (q && G.ripe(q)) { G.next = [q, t === 'up' && G.has('sky') ? 'sky' : 'flip', I.now]; return; } } if (late) { if (R.queue.length < 3) R.queue.push(t); return; }
     if (G.focus) { if (R.queue.length < 3) R.queue.push(t); return; }
     R.buf.push(t); R.at = I.now; R.resolve(); },
   resolve() { const b = R.buf, us = R.usable(), eq = s => s.length === b.length && s.every((x, i) => x === b[i]), pre = s => s.length > b.length && b.every((x, i) => x === s[i]);
@@ -142,8 +144,8 @@ const R = {
   teach(h) { if (R.hinted || !h || !G.S || G.S.kind === 'demo') return; const t = Object.values(TF.trickDefs).find(q => q.seq && R.seqs(q).some(s => s.join() === h) && !R.usable().includes(q)); if (!t) return; R.hinted = true; const own = TF.tricks.owned().includes(t.id); G.say(own ? t.name + ' is not on tonight\'s set list' : 'Learn ' + t.name + ' in the shop', at3(.9), 'hint'); TF.emit('trickHint', { id: t.id, owned: own }); },
   /* the hand coils up while we wait to see whether a second move is coming */
   windup() { R.preT = .0001; },
-  tick(dt) { if (R.preT) { R.preT += dt; const u = C(R.preT / .16); H.lift = -.05 * u; H.tilt = .35 * u; } if (R.buf.length && !G.focus && I.now - R.at > GAP && !(I.down && I.now - R.at < 1)) R.expire(); if (G.focus) return; if (!R.buf.length && R.preT) { R.preT = 0; H.lift = H.tilt = 0; } if (R.queue.length) { const t = R.queue.shift(); R.buf.push(t); R.at = I.now; if (!R.queue.length || R.buf.length > 2) R.resolve(); else { while (R.queue.length && R.buf.length < 3) R.buf.push(R.queue.shift()); R.expire(); } } },
-  reset() { R.buf = []; R.queue = []; R.path = []; R.seen = R.swallow = R.held = false; R.preT = 0; R.last = null; }
+  tick(dt) { if (R.preT) { R.preT += dt; const u = C(R.preT / .16); H.lift = -.05 * u; H.tilt = .35 * u; } if (R.buf.length && !G.focus && I.now - R.at > gap() && !(I.down && I.now - R.at < 1)) R.expire(); if (G.focus) return; if (!R.buf.length && R.preT) { R.preT = 0; H.lift = H.tilt = 0; } if (R.queue.length) { const t = R.queue.shift(); R.buf.push(t); R.at = I.now; if (!R.queue.length || R.buf.length > 2) R.resolve(); else { while (R.queue.length && R.buf.length < 3) R.buf.push(R.queue.shift()); R.expire(); } } },
+  reset() { G.next = null; R.buf = []; R.queue = []; R.path = []; R.seen = R.swallow = R.held = false; R.preT = 0; R.last = null; }
 };
 /* catches "Up, Up" when Up alone already started a trick, so the hint still appears */
 TF.on('input', ({ type, d }) => { if (type !== 'flick' || !R.last || !G.focus || !G.focus.info.trick || R.hinted) return; if (I.now - R.last.at < .4 && I.now > R.last.at) { const h = R.last.seq.concat(d.dir).join(); R.last = null; R.teach(h); } });
@@ -168,7 +170,7 @@ def({ id: 'toss', name: 'Spatula Toss', jp: '投げ', seq: ['up'], how: 'Flick u
   k.fail(line(r.why === 'early' ? ['Clapped at thin air!', 'Caught it. In your mind.'] : ['Clang! The floor caught it.', 'The spatula has left the chat.', 'Gravity one, chef nil.']), { at: r.pos }); yield* clatter(k, sp, r.pos); yield recover(.12); });
 
 def({ id: 'double', name: 'Double Toss', jp: '二刀流', seq: ['up', 'up'], how: 'Flick up twice, press for each catch', gain: 15, cost: 95, tier: 2, blurb: 'Both spatulas up. Both hands empty. Everybody hold your breath.' }, function* (k) {
-  const a = prop(k, 'spat'), b = prop(k, 'spat', 1), h = at3(.2); H.hidden = true; const s = h[0] > 0 ? -1 : 1, A = [C(h[0] - s * .35, -2.5, 2.5), h[2]], B = [C(h[0] + s * .6, -2.5, 2.5), C(h[2] - .1, .1, .9)], top = [h[0] + s * .35, 2.5, h[2] - .1];
+  const a = prop(k, 'spat'), b = prop(k, 'spat', 1), h = at3(.2); H.hidden = true; const s = h[0] > 0 ? -1 : 1, A = [C(h[0] - s * .35, F(-2.5), F(2.5)), h[2]], B = [C(h[0] + s * .6, F(-2.5), F(2.5)), C(h[2] - .1, .1, .9)], top = [h[0] + s * .35, 2.5, h[2] - .1];
   a.pos = h.slice(); b.pos = [h[0] + s * .3, .2, h[2]]; const b0 = b.pos.slice(), t1 = trail('#ffd9a0', .08), t2 = trail('#a8d8ff', .08); sfx('toss', { at: h }); sfx('toss', { at: h, pitch: 1.25 }); pose('juggle', 1.2); crowd('gasp', .5);
   const r = yield k.toss({ node: a, from: h, to: A, T: .85, H: 1.5, r: .5, win: .2, press: true, spins: [-2, 0, 0], y: .2, onFly: u => { const e = C(u), q = 1 - (1 - e) ** 2; b.pos = [L(b0[0], top[0], e), L(b0[1], top[1], q), L(b0[2], top[2], e)]; b.rot = [-e * TAU * 1.5, e * TAU, 0]; t1.push(a.pos); t2.push(b.pos); } });
   if (!r.ok) { k.fail(line(['Two up, two down. Wrong down.', 'It is raining spatulas!']), { at: r.pos }); yield k.wait(.4, u => { b.pos = [L(top[0], B[0], u), top[1] * (1 - u * u) + .06, L(top[2], B[1], u)]; b.rot[0] -= .12; }); sfx('clang', { at: b.pos, pitch: 1.2 }); yield* clatter(k, a, r.pos); return; }
@@ -178,14 +180,14 @@ def({ id: 'double', name: 'Double Toss', jp: '二刀流', seq: ['up', 'up'], how
   b.visible = false; const q = r.q === 'perfect' && r2.q === 'perfect' ? 'perfect' : 'good'; second(B[0] - .5, .5, B[1], .4); k.land('Double Toss', 15, { q }); crowd('cheer', .6); yield snap(q, r2.pos, .24); });
 
 def({ id: 'behind', name: 'Behind the Back', jp: '背面', seq: ['left', 'right'], how: 'Flick left then right, press as it comes round', gain: 9, cost: 60, tier: 2, blurb: 'It goes in one side and comes out the other. Ask no questions.' }, function* (k) {
-  const sp = prop(k, 'spat'), h = at3(.25), to = [C(h[0] + .5, -2.3, 2.4), h[2]]; H.hidden = true; const tr = trail(TF.pal.trick, .09, .3), P = [h, [h[0] - 1.1, .7, 1.7], [h[0] - .7, 1.0, 2.75], [h[0] + .8, 1.1, 2.75], [h[0] + 1.5, 1.7, 1.75], [to[0] + .2, 1.35, to[1] + .25], [to[0], .25, to[1]]]; sfx('whoosh', { at: h, pitch: .9 }); pose('spin', .9);
+  const sp = prop(k, 'spat'), h = at3(.25), to = [C(h[0] + .5, F(-2.3), F(2.4)), h[2]]; H.hidden = true; const tr = trail(TF.pal.trick, .09, .3), P = [h, [h[0] - 1.1, .7, 1.7], [h[0] - .7, 1.0, 2.75], [h[0] + .8, 1.1, 2.75], [h[0] + 1.5, 1.7, 1.75], [to[0] + .2, 1.35, to[1] + .25], [to[0], .25, to[1]]]; sfx('whoosh', { at: h, pitch: .9 }); pose('spin', .9);
   const cr = (u) => { const f = u * (P.length - 1), i = Math.min(P.length - 2, f | 0), t = f - i, a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; return b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)); };
   let rt = 0; const r = yield k.press({ at: [to[0], .05, to[1]], T: .95, win: .22, r: .42, onFly: u => { const e = Math.min(u, 1); sp.pos = cr(e); sp.rot = [-e * TAU, e * TAU * 1.5, Math.sin(e * 3.1) * .8]; tr.push(sp.pos); if (e > .5 && !rt) { rt = 1; sfx('whoosh', { pitch: 1.3 }); crowd('wow', .4); } } });
   if (r.ok) { sp.visible = false; const p = [to[0], .2, to[1]]; k.land('Behind the Back', 9, { q: r.q, at: [to[0], .8, to[1]] }); yield snap(r.q, p); return; }
   k.fail(line(['Smacked yourself in the apron.', 'It went behind and stayed there.', 'Chef checks own pocket. Finds spatula.']), { at: [to[0], .2, to[1]] }); yield* clatter(k, sp, [to[0], .1, to[1]]); });
 
-def({ id: 'cyclone', name: 'Cyclone', jp: '竜巻', seq: ['circle'], how: 'Draw a circle (keys: S, A, W), then tap to go faster or flick down to bank it', keys: ['down', 'left', 'up'], gain: 24, cost: 160, tier: 4, blurb: 'Two spatulas, one storm. The napkins never stood a chance.' }, function* (k) {
-  const a = prop(k, 'spat'), b = prop(k, 'spat', 1), st = prop(k, 'storm'), c = [C(hx(), -1.7, 1.7), 0, C(hz(), .35, .75)], m = mats().storm; let w = 3, W = 10, ang = 0, rad = .3, pow = 0, heat = 0, lv = 0; H.hidden = true; m.p = [0, 0, 0, 0]; st.pos = c.slice(); const t1 = trail('#ffe0b0', .1, .22), t2 = trail('#a8dcff', .1, .22);
+def({ id: 'cyclone', name: 'Cyclone', jp: '竜巻', seq: ['circle'], how: I.touch ? 'Draw a circle, then tap to go faster or flick down to bank it' : 'Draw a circle (keys: S, A, W), then tap to go faster or flick down to bank it', keys: ['down', 'left', 'up'], gain: 24, cost: 160, tier: 4, blurb: 'Two spatulas, one storm. The napkins never stood a chance.' }, function* (k) {
+  const a = prop(k, 'spat'), b = prop(k, 'spat', 1), st = prop(k, 'storm'), c = [C(hx(), F(-1.7), F(1.7)), 0, C(hz(), .35, .75)], m = mats().storm; let w = 3, W = 10, ang = 0, rad = .3, pow = 0, heat = 0, lv = 0; H.hidden = true; m.p = [0, 0, 0, 0]; st.pos = c.slice(); const t1 = trail('#ffe0b0', .1, .22), t2 = trail('#a8dcff', .1, .22);
   const whirl = dt => { w = TF.damp(w, W, 4, dt); ang += w * dt; rad = TF.damp(rad, .72 + lv * .1, 5, dt); pow = TF.damp(pow, .75 + lv * .3, 3, dt); heat = TF.damp(heat, lv / 3, 3, dt); const y = .42 + lv * .13; [a, b].forEach((n, i) => { const q = ang + i * Math.PI; n.pos = [c[0] + Math.cos(q) * rad, y + .08 * Math.sin(q * 2), c[2] + Math.sin(q) * rad * .8]; n.rot = [.35, -q + Math.PI, -.45]; (i ? t2 : t1).push([c[0] + Math.cos(q) * (rad + .3), y, c[2] + Math.sin(q) * (rad + .3) * .8]); }); m.p = [pow, ang * .55, heat, 0]; const s = .66 + lv * .14; st.scl = [s, s * (.95 + lv * .1), s]; glow = { pos: [c[0], .8, c[2]], col: heat > .3 ? [1, .45, .12] : [.35, .55, 1], p: 1 + lv * 1.3 }; if (!TF.simming && TF.rand() < dt * (22 + lv * 26)) { const q = TF.rand(TAU), r = TF.rand(.3, .8); TF.puff({ pos: [c[0] + Math.cos(q) * r, .1, c[2] + Math.sin(q) * r * .8], vel: [-Math.sin(q) * (3 + lv), 1.6 + lv, Math.cos(q) * (3 + lv)], size: .03, life: .7, color: lv > 1 ? '#ff9030' : '#ffe6b0', shape: 1, add: true, stretch: .07, glow: 4, drag: .6 }); } };
   sfx('whoosh', { at: c, pitch: .7 }); pose('spin', 2); yield during(k.wait(.42), whirl); k.beat('Cyclone', 7, { at: [c[0], 1.4, c[2]] });
   const pay = [6, 8, 10], Ts = [.75, .64, .54]; let q = 'good';
@@ -200,7 +202,7 @@ def({ id: 'cyclone', name: 'Cyclone', jp: '竜巻', seq: ['circle'], how: 'Draw 
 
 const GROOVES = [[0, .3, .6, .9, 1.05, 1.2, 1.6], [0, .3, .45, .6, .9, 1.2, 1.35, 1.5], [0, .15, .3, .75, .9, 1.05, 1.5]];
 def({ id: 'drum', name: 'Grill Drum', jp: '太鼓', seq: ['down'], how: 'Flick down, then tap every beat', gain: 14, cost: 35, tier: 1, blurb: 'The grill is two metres of steel. Obviously it is a drum.' }, function* (k) {
-  const x = hx(), z = hz(), sd = C(x, -2.1, 2.1), P = [[sd - .38, z], [sd + .38, z]], g = GROOVES[Math.floor(k.rng() * GROOVES.length)], beats = g.map(t => t * 1.12 + .5); let hit = 0, next = 0, n = 0; pose('juggle', 2.4);
+  const x = hx(), z = hz(), sd = C(x, F(-2.1), F(2.1)), P = [[sd - .38, z], [sd + .38, z]], g = GROOVES[Math.floor(k.rng() * GROOVES.length)], beats = g.map(t => t * 1.12 + .5); let hit = 0, next = 0, n = 0; pose('juggle', 2.4);
   const strike = (i, q) => { const p = P[i % 2]; hit = 1; n++; sfx('taiko', { at: [p[0], 0, p[1]], pitch: i === g.length - 1 ? .75 : i % 2 ? 1.25 : 1, vol: q ? 1 : .4 }); shock(p[0], p[1], { r: q === 'perfect' ? .85 : .55, T: .32, color: q === 'perfect' ? TF.pal.perfect : TF.pal.trick }); fx('sparks', [p[0], .06, p[1]], q === 'perfect' ? 12 : 6); if (i % 2) second(p[0], .06, p[1], .13); else H.lift = -.05; glow = { pos: [p[0], .4, p[1]], col: [1, .5, .2], p: 1.2 }; if (n % 4 === 0) crowd('clap', .4); };
   const v = k.rhythm({ beats, at: P, win: .15, r: .3, onHit: strike, onMiss: () => { sfx('miss', { vol: .5 }); H.lift = .1; }, onStray: () => { sfx('tap', { vol: .5 }); } });
   const r = yield during(v, (dt, q) => { hit = Math.max(0, hit - dt * 7); if (!hit && glow) glow = null; next = q.beats[q.i] === undefined ? 0 : C(1 - (q.beats[q.i] - q.t) / .3); H.lift = TF.damp(H.lift, .12 + .42 * E.out(next) * (q.i % 2 ? .4 : 1), 22, dt); H.tilt = -.5 * next; if (H2.t < .02 || !H2.target || H2.target[1] > .1) second(P[1][0], .16 + (q.i % 2 ? .45 * next : .12), P[1][1], .1); });
@@ -229,7 +231,7 @@ def({ id: 'shaker', name: 'Shaker Juggle', jp: '塩胡椒', seq: ['right', 'left
   k.land(n >= 4 ? 'Seasoned Pro' : 'Shaker Juggle', 2 + n * .75, { q, big: .1 + n * .13 }); if (n > 2) crowd('cheer', .7); yield recover(.1); });
 
 def({ id: 'eggroll', name: 'Egg Roll', jp: '玉転がし', seq: ['down', 'right'], how: 'Flick down then right, hold and drag the egg along: smooth, not fast', gain: 16, cost: 120, tier: 3, blurb: 'An egg, an edge, and a complete lack of insurance.' }, function* (k) {
-  const e = prop(k, 'egg'), dir = hx() > .3 ? -1 : 1, x0 = C(hx(), -2.4, 2.4), z0 = C(hz(), .35, .8), path = Array.from({ length: 9 }, (_, i) => [x0 + dir * i * .3, z0 + Math.sin(i / 8 * TAU) * .16]); let b = 0; sfx('pop', { at: at3() }); pose('hero', 3);
+  const e = prop(k, 'egg'), dir = hx() > .3 ? -1 : 1, x0 = C(hx(), F(-2.4), F(2.4)), z0 = C(hz(), .35, .8), path = Array.from({ length: 9 }, (_, i) => [x0 + dir * i * .3, z0 + Math.sin(i / 8 * TAU) * .16]); let b = 0; sfx('pop', { at: at3() }); pose('hero', 3);
   yield k.anim(.24, u => { e.pos = [x0, .2 + Math.sin(u * Math.PI) * .7 + .12 * u, z0]; e.rot = [0, 0, u * TAU]; });
   const r = yield k.push({ path, max: 2.7, time: 3.4, onMove: (p, u, sp, wob) => { b += .02 * (1 + sp * 1.5); H.lift = .1; const sway = Math.sin(b * 3) * (.03 + wob * .22); H.tilt = sway; e.pos = [p[0], .34 + Math.abs(sway) * .2, p[1] + sway]; e.rot = [sway * 3, 0, 1.57 - dir * u * 2.4 / .17]; if (wob > .35) TF.marks.ring(p[0], p[1], .3, { color: TF.pal.bad, width: .05, dash: 8 }); } });
   if (!r.ok) { const p = [e.pos[0], 0, e.pos[2]]; if (r.why === 'slow') { yield k.anim(.25, u => { e.pos[1] = .34 * (1 - u) + .1; }); } e.visible = false; fx('splat', [p[0], .08, p[2]], '#ffc21e'); sfx('splat', { at: p }); waves.push({ ty: 'disc', x: p[0], z: p[2], t: 0, T: 1.6, r: .42, grow: 1, color: '#fff6e4', a: .9, soft: .2 }, { ty: 'disc', x: p[0], z: p[2], t: 0, T: 1.6, r: .17, grow: 1, color: '#ffb414', a: 1, soft: .15 }); k.fail(line(r.why === 'slow' ? ['The egg got bored and left.', 'It hatched. Emotionally.'] : ['Speeding ticket. For an egg.', 'Scrambled. Not on the menu.', 'The yolk is on you.']), { at: p, kind: 'splat' }); crowd('laugh', .7); yield recover(.3); return; }
@@ -255,7 +257,7 @@ def({ id: 'steam', name: 'Steam Cloud', jp: '湯気', seq: ['hold'], how: 'Hold 
   /* whoomp */
   const pf = r.q === 'perfect', N = pf ? 46 : 34; sfx('steam', { at: p }); sfx('whoosh', { at: p, pitch: .6 }); fx('steam', [p[0], .1, p[2]], 14); shock(p[0], p[2], { r: 2, color: '#e8f4ff', w: .12 }); const cloud = []; if (!TF.simming) for (let i = 0; i < N; i++) { const q = TF.rand(TAU), s = TF.rand(.3, 2.3); const u = TF.puff({ pos: [p[0] + Math.cos(q) * .2, .15, p[2] + Math.sin(q) * .15], vel: [Math.cos(q) * s, TF.rand(.6, 2.3), Math.sin(q) * s * .5], size: .22, size2: TF.rand(.7, 1.15), life: TF.rand(2, 3), color: '#fbf6f0', color2: '#d9d2d4', alpha: .5, shape: 7, drag: 1.7, spin: TF.rand(-.4, .4) }); if (u) cloud.push(u); }
   glow = { pos: [p[0], 1, p[2]], col: [1, .85, .7], p: 1.6 }; crowd('wow', .7); k.land('Steam Cloud', 11, { q: r.q, at: [p[0], 1.1, p[2]] }); yield settle();
-  const w = yield new Wipe({ cx: p[0], z: p[2] }); glow = null; if (w.ok) { const s = I.vx < 0 ? -1 : 1; for (const u of cloud) { u.v[0] += s * TF.rand(4, 8); u.v[1] += TF.rand(0, .8); u.L = Math.min(u.L, u.l + TF.rand(.35, .7)); } sfx('whoosh', { at: p, pitch: 1.1 }); k.beat('Ta-da!', 5, { at: [p[0], .9, p[2]], mult: k.m0 }); star([p[0], .5, p[2]]); fx('sparks', [p[0], .2, p[2]], 12); crowd('clap', .6); yield recover(.18, u => { H.twirl = E.out(u) * TAU * s; }); } });
+  const w = yield new Wipe({ cx: TF.GRILL.fx > .95 ? p[0] : C(p[0], 1.2 - TF.GRILL.w / 2, TF.GRILL.w / 2 - 1.2), z: p[2] }); glow = null; if (w.ok) { const s = I.vx < 0 ? -1 : 1; for (const u of cloud) { u.v[0] += s * TF.rand(4, 8); u.v[1] += TF.rand(0, .8); u.L = Math.min(u.L, u.l + TF.rand(.35, .7)); } sfx('whoosh', { at: p, pitch: 1.1 }); k.beat('Ta-da!', 5, { at: [p[0], .9, p[2]], mult: k.m0 }); star([p[0], .5, p[2]]); fx('sparks', [p[0], .2, p[2]], 12); crowd('clap', .6); yield recover(.18, u => { H.twirl = E.out(u) * TAU * s; }); } });
 
 /* single-stroke drawings; extra dots are inked by themselves */
 const ART = {
@@ -268,7 +270,7 @@ const ART = {
 const curve = (P, x, z) => { const o = []; for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < 6; j++) o.push([L(P[i][0], P[i + 1][0], j / 6) * 1.1 + x, L(P[i][1], P[i + 1][1], j / 6) * 1.1 + z]); const e = P[P.length - 1]; o.push([e[0] + x, e[1] + z]); return o; };
 let artN = 0;
 def({ id: 'flamewrite', name: 'Flame Writing', jp: '火文字', seq: ['up', 'right'], alt: [['up', 'circle']], how: 'Flick up then right, draw along the dashes in oil, press to light it', gain: 26, cost: 220, tier: 4, blurb: 'Sign your name in fire. Penmanship counts.' }, function* (k) {
-  const ks = Object.keys(ART), A = ART[ks[(artN++ + Math.floor(k.rng() * 2)) % ks.length]], cx = C(hx(), -1.8, 1.8), cz = .5, dots = A.dots.map(d => [d[0] + cx, d[1] + cz]); let ink = []; H.tilt = .5; H.lift = .16; pose('hero', 3); sfx('pour', { at: at3() });
+  const ks = Object.keys(ART), A = ART[ks[(artN++ + Math.floor(k.rng() * 2)) % ks.length]], cx = C(hx(), F(-1.8), F(1.8)), cz = .5, dots = A.dots.map(d => [d[0] + cx, d[1] + cz]); let ink = []; H.tilt = .5; H.lift = .16; pose('hero', 3); sfx('pour', { at: at3() });
   const oil = f => { const s = Math.max(1, Math.ceil(ink.length / 110)); for (let i = 0; i < ink.length; i += s) TF.marks.disc(ink[i][0], ink[i][1], .065, { color: '#ffb52e', alpha: .85, soft: .35, glow: 1.3 }); if (ink.length > 6) for (const d of dots) TF.marks.disc(d[0], d[1], .1, { color: '#ffb52e', alpha: .9, soft: .3, glow: 1.3 }); if (f) f(); };
   const r = yield during(k.trace({ path: A.path(cx, cz), time: 4, near: .1, color: TF.pal.gold }), (dt, v) => { ink = v.ink2; oil(); });
   ink = r.ink; if (!r.ok || ink.length < 4) { fx('smoke', [cx, .1, cz], 6); sfx('miss'); k.fail(line(['Modern art. Very modern.', 'Is it a duck? Nobody knows.', 'That says "help" in no language.']), { at: [cx, .1, cz] }); crowd('laugh', .6); yield recover(.3); return; }
@@ -281,22 +283,22 @@ def({ id: 'flamewrite', name: 'Flame Writing', jp: '火文字', seq: ['up', 'rig
 
 /* ================= 4. the fire opener ================= */
 TF.opener = function* (k) {
-  giveBack(); restHand(); const oil = prop(k, 'oil'), bot = prop(k, 'bottle'), mo = mats().oil, z = .15; H.hidden = true; mo.p = [0, 0, 0, 0]; oil.pos = [0, .012, z];
+  giveBack(); restHand(); const oil = prop(k, 'oil'), bot = prop(k, 'bottle'), mo = mats().oil, z = .15; H.hidden = true; mo.p = [0, 0, 0, 0]; oil.pos = [0, .012, z]; oil.scl = [F(1), 1, 1];
   try {
-    const path = Array.from({ length: 25 }, (_, i) => { const u = i / 24, x = (u - .5) * 5.4; return [x, z + (.16 * Math.sin((x / 6.2 + .5) * 9.4)) * 1.5]; }), S0 = path[0]; pose('bow', 1); sfx('gong', { vol: .7 });
+    const path = Array.from({ length: 25 }, (_, i) => { const u = i / 24, x = (u - .5) * 5.4; return [F(x), z + (.16 * Math.sin((x / 6.2 + .5) * 9.4)) * 1.5]; }), S0 = path[0]; pose('bow', 1); sfx('gong', { vol: .7 });
     /* the bottle comes in, twirling */
     yield k.anim(.55, u => { bot.pos = [L(-3.8, S0[0], u), .75 + Math.sin(u * Math.PI) * 1.1, L(1.6, S0[1] + .25, u)]; bot.rot = [0, 0, -u * TAU * 2]; }, E.out); sfx('catch', { at: bot.pos });
-    let front = .06, drip = 0; const pour = yield during(k.push({ path, max: 4.6, time: 4.2, onMove: (p, u, sp, wob) => { front = u; const on = I.down; bot.pos = [p[0], .78 + wob * .15 + (on ? 0 : .12), p[1] + .1]; bot.rot = [0, 0, TF.damp(bot.rot[2], on ? -2.25 - Math.sin(k.S.t * 14) * wob * .5 : -.9, 14, 1 / 120)]; mo.p[0] = (p[0] + 3.1) / 6.2; } }), dt => { drip += dt * (I.down ? 70 : 0); if (drip > 1 && !TF.simming) { drip = 0; TF.puff({ pos: [bot.pos[0] + .42, bot.pos[1] - .3, bot.pos[2]], vel: [TF.rand(-.1, .1), -.8, 0], size: .034, life: .45, color: '#ffb52e', shape: 5, grav: 8, floor: .02 }); } });
+    let front = .06, drip = 0; const pour = yield during(k.push({ path, max: 4.6, time: 4.2, onMove: (p, u, sp, wob) => { front = u; const on = I.down; bot.pos = [p[0], .78 + wob * .15 + (on ? 0 : .12), p[1] + .1]; bot.rot = [0, 0, TF.damp(bot.rot[2], on ? -2.25 - Math.sin(k.S.t * 14) * wob * .5 : -.9, 14, 1 / 120)]; mo.p[0] = (p[0] / F(1) + 3.1) / 6.2; } }), dt => { drip += dt * (I.down ? 70 : 0); if (drip > 1 && !TF.simming) { drip = 0; TF.puff({ pos: [bot.pos[0] + .42, bot.pos[1] - .3, bot.pos[2]], vel: [TF.rand(-.1, .1), -.8, 0], size: .034, life: .45, color: '#ffb52e', shape: 5, grav: 8, floor: .02 }); } });
     const cover = pour.ok ? (pour.q === 'perfect' ? 1 : .85) : C(pour.u || 0) * .8, last = path[Math.round((pour.u || .05) * 24)]; if (cover > .3) { k.say(pour.q === 'perfect' ? 'Smooth pour' : 'Poured', [last[0], .8, last[1]], pour.q === 'perfect' ? 'perfect' : 'good'); }
     yield k.anim(.22, u => { bot.pos[1] = .78 + u * 2.4; bot.pos[0] = last[0] + u * 1.6; bot.rot[2] = -2.2 - u * 7; }, E.in); bot.visible = false; H.hidden = false; yield settle();
     /* spark: hold and release */
-    let v = 0; const sp = [C(hx(), -2.2, 2.2), .05, z]; pose('roar', 1.5);
+    let v = 0; const sp = [C(hx(), F(-2.2), F(2.2)), .05, z]; pose('roar', 1.5);
     const r = yield during(k.hold({ at: sp, zone: [.62, .84], speed: .95, limit: 2.6, r: .62, onCharge: q => { v = q; } }), dt => { H.lift = .3 + v * .5; H.tilt = -v * .8; glow = { pos: [sp[0], .5, z], col: [1, .55, .2], p: .4 + v * 2.4 }; if (!TF.simming && TF.rand() < dt * (8 + v * 60)) fx('sparks', [H.pos[0], H.pos[1], H.pos[2] - .2], 2); });
     yield k.anim(.08, u => { H.lift = .8 * (1 - u); H.tilt = -.8 * (1 - u); }); glow = null;
     if (!r.ok || cover < .15) { sfx('miss'); fx('smoke', [sp[0], .1, z], 10); fx('fire', [sp[0], .06, z], { power: .35, dur: .2 }); k.fail(line(cover < .15 ? ['No oil. No fire. No problem?', 'Lit the air. It declined.'] : ['Fizzle! Somebody claps politely.', 'A birthday candle would be braver.', 'There go the eyebrows.']), { at: sp, pen: 3 }); crowd('laugh', .7); mo.p[0] = 0; yield k.wait(.5); return; }
     /* ignition: the wall races both ways from the left edge */
-    const qk = cover * (r.q === 'perfect' ? 1 : .8), big = .55 + .45 * qk; sfx('fire', { at: sp }); sfx('whoosh', { pitch: .5 }); sfx('volcano', { vol: .7 }); swell('fire', 1); crowd('gasp', 1); pose('roar', 2); if (TF.fx.flameWave) { const o = { height: 3.1 * big, dur: 1.75 }; TF.fx.flameWave([-3, .02, z - .3], [3, .02, z - .3], o); TF.fx.flameWave([-3, .02, z + .15], [3, .02, z + .15], Object.assign({}, o, { height: 2.3 * big })); } if (!calm()) TF.cam.shot({ eye: [0, 1.75, 5.3], at: [0, .95, -1], fov: 47 }, 1.75, .35);
-    let em = 0; const blaze = (f, h) => { mo.p[1] = f; glow = { pos: [L(-3, 0, f), 1.1, z + .4], col: [1, .46, .13], p: h * 3.5 * big }; em++; if (!TF.simming && em % 3 === 0) { TF.puff({ pos: [L(-3, L(-3, 3, f), TF.rand()), TF.rand(.2, 1.4), z + TF.rand(-.3, .4)], vel: [TF.rand(-.4, .4), TF.rand(1.4, 3.4), TF.rand(-.2, .5)], size: .022, life: TF.rand(.6, 1.3), color: '#ffb040', color2: '#ff3a08', shape: 1, add: true, glow: 5, stretch: .03, wind: 3 }); } };
+    const qk = cover * (r.q === 'perfect' ? 1 : .8), big = .55 + .45 * qk; sfx('fire', { at: sp }); sfx('whoosh', { pitch: .5 }); sfx('volcano', { vol: .7 }); swell('fire', 1); crowd('gasp', 1); pose('roar', 2); if (TF.fx.flameWave) { const o = { height: 3.1 * big, dur: 1.75 }; TF.fx.flameWave([F(-3), .02, z - .3], [F(3), .02, z - .3], o); TF.fx.flameWave([F(-3), .02, z + .15], [F(3), .02, z + .15], Object.assign({}, o, { height: 2.3 * big })); } if (!calm()) TF.cam.shot({ eye: [0, 1.75, 5.3], at: [0, .95, -1], fov: 47 }, 1.75, .35);
+    let em = 0; const blaze = (f, h) => { mo.p[1] = f; glow = { pos: [L(-3, 0, f), 1.1, z + .4], col: [1, .46, .13], p: h * 3.5 * big }; em++; if (!TF.simming && em % 3 === 0) { TF.puff({ pos: [F(L(-3, L(-3, 3, f), TF.rand())), TF.rand(.2, 1.4), z + TF.rand(-.3, .4)], vel: [TF.rand(-.4, .4), TF.rand(1.4, 3.4), TF.rand(-.2, .5)], size: .022, life: TF.rand(.6, 1.3), color: '#ffb040', color2: '#ff3a08', shape: 1, add: true, glow: 5, stretch: .03, wind: 3 }); } };
     yield k.wait(.5, f => blaze(f, .4 + .6 * f)); TF.cam.shake(.6 * big); sfx('fire', { pitch: .7 }); crowd('cheer', 1); k.land(qk > .95 ? 'Wall of Fire' : 'Fire Burst', 8 + 14 * qk, { q: r.q === 'perfect' && pour.q === 'perfect' ? 'perfect' : 'good', big: .6 + .4 * qk, id: 'opener', at: [0, 1.6, z] });
     yield k.wait(.6, () => blaze(1, 1)); yield k.wait(.6, f => blaze(1, (1 - f) ** 1.4));
   } finally { giveBack(); restHand(); }
@@ -304,7 +306,7 @@ TF.opener = function* (k) {
 
 /* ================= public API ================= */
 TF.tricks = {
-  gap: GAP, reader: R,
+  get gap() { return gap(); }, reader: R,
   get list() { return Object.values(TF.trickDefs); },
   /* tricks the player knows: from the career, else all */
   owned() { const o = TF.career && TF.career.owned ? TF.career.owned() : null; return Object.keys(TF.trickDefs).filter(id => !o || !o.includes || o.includes(id) || (TF.trickDefs[id].cost === 0 && TF.trickDefs[id].inherent)); },

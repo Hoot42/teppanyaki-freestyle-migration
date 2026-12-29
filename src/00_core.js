@@ -98,26 +98,43 @@ TF.setBind = (act, code) => { for (const k in TF.binds) if (TF.binds[k] === code
 TF.resetBinds = () => { TF.binds = Object.assign({}, TF.bindDefaults); TF.setOpt('binds', null); };
 TF.keyName = act => { const c = TF.binds[act] || act; return ({ Space: 'Space', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' })[c] || c.replace(/^Key|^Digit/, '').replace('Numpad', 'Num '); };
 const I = TF.input = {
-  x: 0, y: 0, nx: 0, ny: 0, g: [0, 0, .5], down: false, touch: false, vx: 0, vy: 0, rect: { left: 0, top: 0, width: 1280, height: 720 },
+  x: 0, y: 0, nx: 0, ny: 0, g: [0, 0, .5], down: false, touch: (() => { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } })(), vx: 0, vy: 0, rect: { left: 0, top: 0, width: 1280, height: 720 },
   sink: null,            // game sets this: fn(type, data)
   hist: [], downAt: 0, dx0: 0, dy0: 0, moved: 0, held: false, spaceDown: false, now: 0,
+  /* a finger: where it is (fx, fy on the glass, fg on the grill), where it landed (fdx, fdy), how far it strayed. The pointer sits `off` px away from it: just above the fingertip, or exactly on the thing the finger picked up (a verb answers grab) */
+  fx: 0, fy: 0, fg: [0, 0, .5], fdx: 0, fdy: 0, fmoved: 0, off: [0, -34], pid: null, calm: true, lag: 0, late: [],
+  /* true for a finger only: not the mouse, not a key, not the practice partner */
+  get thumb() { return I.touch && !(TF.bot && TF.bot.on); },
+  /* a phone shows the picture late and reports the finger late. The player's own timed taps tell by how much: the middle one of the last 15, 0 to 100 ms, is taken off */
+  due(e) { if (!I.thumb) return e; const r = e - I.lag; if (Math.abs(e) < .2) { I.late.push(e); if (I.late.length > 15) I.late.shift(); if (I.late.length > 5) I.lag = TF.clamp(I.late.slice().sort((a, b) => a - b)[I.late.length >> 1] - .01, 0, .1); } return r; },
+  /* put the pointer at (x, y) while the finger stays where it is */
+  carry(x, y) { I.off = [x - I.fx, y - I.fy]; I.to(x, y); },
   send(type, d = {}) { TF.emit('input', { type, d }); if (I.sink) try { I.sink(type, d); } catch (e) { TF.err(e, 'input ' + type); } },
   /* pointer position in CSS px relative to the stage */
   to(x, y) { I.x = x; I.y = y; I.nx = x / I.rect.width * 2 - 1; I.ny = 1 - y / I.rect.height * 2; if (TF.cam) I.g = TF.cam.grillAt(I.nx, I.ny); I.hist.push([I.now, x, y]); while (I.hist.length > 2 && I.now - I.hist[0][0] > .12) I.hist.shift(); const h = I.hist[0], dt = Math.max(.008, I.now - h[0]); I.vx = (x - h[1]) / dt; I.vy = (y - h[2]) / dt; if (I.down) I.moved = Math.max(I.moved, Math.hypot(x - I.dx0, y - I.dy0)); I.send('move'); },
   press(src = 'ptr') { if (I.down) return; I.down = true; I.src = src; I.downAt = I.now; I.dx0 = I.x; I.dy0 = I.y; I.moved = 0; I.held = false; I.hist = [[I.now, I.x, I.y]]; I.send('down', { src }); },
   release(src = 'ptr') { if (!I.down || I.src !== src) return; I.down = false; const t = I.now - I.downAt, unit = I.rect.height, sp = Math.hypot(I.vx, I.vy), ddx = I.x - I.dx0, ddy = I.y - I.dy0, dist = Math.hypot(ddx, ddy);
     I.send('up', { src, t });
+    if (src === 'ptr' && I.thumb) { const fx = I.fx - I.fdx, fy = I.fy - I.fdy, far = Math.hypot(fx, fy); if (t < .7 && far > 20 && far > t * 50) I.send('flick', { dir: Math.abs(fx) > Math.abs(fy) ? (fx > 0 ? 'right' : 'left') : (fy > 0 ? 'down' : 'up'), src }); else if (!I.held && t < .5 && far <= 20 && I.fmoved < 32) I.send('tap', { src }); return; }
     if (src === 'ptr' && dist > unit * .045 && sp > unit * .55 && t < .7) I.send('flick', { dir: Math.abs(ddx) > Math.abs(ddy) ? (ddx > 0 ? 'right' : 'left') : (ddy > 0 ? 'down' : 'up'), src });
     else if (t < .28 && dist < unit * .045) I.send('tap', { src }); },
   cmd(name) { I.send(name === 'up' || name === 'down' || name === 'left' || name === 'right' ? 'flick' : name, { dir: name, src: 'key' }); },
-  tick(dt) { I.now += dt; if (I.down && !I.held && I.now - I.downAt > .26 && I.moved < I.rect.height * .045) { I.held = true; I.send('hold', { src: I.src }); } }
+  tick(dt) { I.now += dt; const f = I.thumb && I.src === 'ptr'; if (I.down && !I.held && I.now - I.downAt > (f ? .32 : .26) && (f ? I.fmoved < 14 : I.moved < I.rect.height * .045)) { I.held = true; I.send('hold', { src: I.src }); } }
 };
 TF.bindInput = el => {
-  const bot = () => TF.bot && TF.bot.on; const at = e => { const r = I.rect = el.getBoundingClientRect(); I.touch = e.pointerType === 'touch'; return [e.clientX - r.left, e.clientY - r.top - (I.touch ? 34 : 0)]; };
-  el.addEventListener('pointermove', e => { if (e.isPrimary && !bot()) I.to(...at(e)); });
-  el.addEventListener('pointerdown', e => { if (!e.isPrimary || bot()) return; if (e.button === 2) { I.cmd('second'); return; } if (e.button) return; try { el.setPointerCapture(e.pointerId); } catch (_) { } I.to(...at(e)); I.press('ptr'); });
-  const up = e => { if (!e.isPrimary || e.button === 2 || bot()) return; I.to(...at(e)); I.release('ptr'); };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { if (I.down) { I.down = false; I.send('up', { src: 'ptr', t: 9 }); } });
+  const bot = () => TF.bot && TF.bot.on; const at = e => { const r = I.rect = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; I.touch = e.pointerType === 'touch'; if (!I.touch) return [x, y]; I.fx = x; I.fy = y; if (TF.cam) I.fg = TF.cam.grillAt(x / r.width * 2 - 1, 1 - y / r.height * 2); if (I.down) I.fmoved = Math.max(I.fmoved, Math.hypot(x - I.fdx, y - I.fdy)); return [x + I.off[0], y + I.off[1]]; };
+  const verb = () => TF.game && TF.game.focus && TF.game.focus.v, mine = e => e.pointerType === 'touch' ? e.pointerId === I.pid : e.isPrimary;
+  addEventListener('pointerdown', e => { I.touch = e.pointerType === 'touch'; }, true);
+  /* a finger lands. The newest finger plays, so a thumb resting on the glass blocks nothing; only a hold or a stroke in progress keeps its finger. Drums take every finger */
+  const land = e => { const v = verb(); I.touch = true; if (I.down && I.src === 'ptr' && I.pid !== null && I.pid !== e.pointerId) { if (v && v.thumbs) { I.send('down', { src: 'ptr', extra: true }); return; } if (v && v.grip && v.grip()) return; I.release('ptr'); } else if (I.down) return;
+    I.pid = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch (_) { } I.fmoved = 0; I.off = [0, -34]; at(e); I.fdx = I.fx; I.fdy = I.fy; const w = verb(); I.calm = !w || w.on === TF.Verb.prototype.on; I.off = (w && w.grab && w.grab(I.fx, I.fy)) || [0, -34]; I.to(...at(e)); I.press('ptr'); };
+  const lost = e => { if (e.pointerType === 'touch') { if (e.pointerId !== I.pid) return; I.pid = null; } if (I.down) { I.down = false; I.send('up', { src: 'ptr', t: 9 }); } };
+  el.addEventListener('pointermove', e => { if (mine(e) && !bot()) I.to(...at(e)); });
+  el.addEventListener('pointerdown', e => { if (bot()) return; if (e.pointerType === 'touch') return land(e); if (!e.isPrimary) return; if (e.button === 2) { I.cmd('second'); return; } if (e.button) return; try { el.setPointerCapture(e.pointerId); } catch (_) { } I.to(...at(e)); I.press('ptr'); });
+  const up = e => { if (!mine(e) || e.button === 2 || bot()) return; I.to(...at(e)); I.release('ptr'); if (e.pointerType === 'touch') I.pid = null; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', lost); el.addEventListener('lostpointercapture', e => { if (e.pointerType === 'touch') lost(e); });
+  /* iOS: the magnifier, double-tap zoom and the edge swipe start from an unclaimed touch. Pointer events still arrive */
+  el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => { if (I.touch) e.preventDefault(); });
   el.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('keydown', e => {
     if (TF.capturingKey) return; const t = e.target; if (t && /INPUT|SELECT|TEXTAREA/.test(t.tagName) && e.code !== 'Escape') return;

@@ -40,6 +40,7 @@ class Flick extends TF.Verb {
 sk.flick = o => new Flick(o);
 /* aimed throw that can be called off: {aim:{...aim options}, stop:{label, text, pay, risk}|null, tick(dt, verb)} -> aim result or {stop:true} */
 class Throw extends TF.Verb {
+  grab(x, y) { return this.a.grab(x, y); }
   start() { const a = this.a = TF.verbs.aim(this.aim); a.start(); if (this.stop) { const me = this; TF.game.setPrompt({ opts: [{ id: 'throw', label: this.stop.go || 'Throw', act: 'tap', more: true, pay: this.stop.pay, risk: this.stop.risk }, { id: 'stop', label: this.stop.label, act: 'bail' }], text: this.stop.text || '', at: null, verb: { get done() { return me.done || !!a.fl; }, finish(id) { if (id === 'stop') me.finish({ stop: true }); } } }); } }
   update(dt) { this.t += dt; if (this.tick) this.tick(dt, this); this.a.update(dt); if (this.a.done) this.finish(this.a.result); }
   on(ty, d) { if (this.stop && !this.a.fl && (ty === 'bail' || (ty === 'flick' && d.src === 'key' && d.dir === 'down'))) { this.finish({ stop: true }); return; } const f = this.a.fl; this.a.on(ty, d); if (!f && this.a.fl) { TF.game.setPrompt(null); if (this.onThrow) this.onThrow(this.a.fl); } }
@@ -159,7 +160,7 @@ TF.routine({
 
   /* THE WAVE: they hop up one after another; tap each one at the top */
   *turn(k, d) {
-    const { list } = d.data, sky = k.style === 'sky', hop = sky ? 1.25 : .8, gap = sky ? .27 : .32, hand = TF.hand, st = {}, cx = C(d.x, -1.5, 1.5), cz = .25;
+    const { list } = d.data, sky = k.style === 'sky', hop = sky ? 1.25 : .8, gap = sky ? .27 : .32, hand = TF.hand, st = {}, cx = C(d.x, TF.fxd(-1.5), TF.fxd(1.5)), cz = .25;
     const from = d.node.pos.slice(), a = list.map(h => h.pos.slice()), base = list.map(h => h.rot[0]);
     try {
       yield k.wait(.34, (u, dt) => { const e = TF.ease.out(u); d.node.pos = [L(from[0], cx, e), 0, L(from[2], cz, e)]; list.forEach((h, i) => { h.pos = [L(a[i][0], ROW(i), e), .3 * Math.sin(u * Math.PI), L(a[i][2], 0, e)]; }); sk.hold(st, [cx + ROW(ORD(0)), .09, cz + .4], dt); });
