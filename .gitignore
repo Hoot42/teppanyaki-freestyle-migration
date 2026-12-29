@@ -1,0 +1,14 @@
+# the built page: python3 tools/build.py makes it from src/
+/index.html
+# pictures and results of the checks
+shots/
+out/
+# local copy of the two web fonts: python3 tools/getfonts.py fetches it
+tools/fonts/
+# never in git
+node_modules/
+__pycache__/
+*.pyc
+.env*
+*.pem
+*.key

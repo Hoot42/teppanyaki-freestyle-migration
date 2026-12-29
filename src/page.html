@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TeppanYaki: Freestyle</title>
+<meta name="claude:search" content="TeppanYaki: Freestyle is a 3D browser game where you are a performing teppanyaki chef. Toss, flip, slice, drum and set things on fire in front of a hungry crowd: every trick cooks the food, and the audience decides your tips. Work through 20 tables in five venues, learn new tricks, dress your chef, and chase high scores in Trick Attack and the Daily Shift. It has a tutorial, a training room, and full control and accessibility options.">
+<meta name="theme-color" content="#2a1220">
+<script>
+/* display faces; the page is complete without them (skipped in test captures) */
+if (!(window.TF && window.TF.capture)) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap'; document.head.appendChild(l); }
+</script>
+
+<style>
+@@style.css@@</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="gl" aria-label="Teppanyaki grill, the 3D game view"></canvas>
+<div id="hit"></div>
+<div id="ui">
+  <div id="hud" hidden></div>
+  <main id="scr" aria-live="off"></main>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <div id="load" role="progressbar" aria-label="Lighting the grill" aria-valuemin="0" aria-valuemax="100">
+    <div class="ld-sun"></div>
+    <div class="ld-logo"><span class="jp" lang="ja">鉄板焼</span><b>TeppanYaki</b><i>Freestyle</i></div>
+    <div class="ld-bar"><div class="ld-fill"></div></div>
+    <p class="ld-txt">Lighting the grill</p>
+  </div>
+  <div id="nogl" hidden><div><h1>The grill will not light</h1><p>This game needs WebGL 2, and this browser did not provide it. Try turning on hardware acceleration, or open the page in a current version of Chrome, Edge, Firefox or Safari.</p></div></div>
+</div>
+
+</div>
+<script>
+@@00_core.js@@</script>
+<script>
+@@10_geo.js@@</script>
+<script>
+@@20_gl.js@@</script>
+<script>
+@@30_verbs.js@@</script>
+<script>
+@@40_game.js@@</script>
+<script>
+@@50_set.js@@</script>
+<script>
+@@51_guests.js@@</script>
+<script>
+@@52_food.js@@</script>
+<script>
+@@53_chef.js@@</script>
+<script>
+@@54_fx.js@@</script>
+<script>
+@@60_r_egg.js@@</script>
+<script>
+@@61_r_onion.js@@</script>
+<script>
+@@62_r_shrimp.js@@</script>
+<script>
+@@63_r_steak.js@@</script>
+<script>
+@@64_r_rice.js@@</script>
+<script>
+@@65_r_quick.js@@</script>
+<script>
+@@66_r_dessert.js@@</script>
+<script>
+@@70_tricks.js@@</script>
+<script>
+@@72_career.js@@</script>
+<script>
+@@74_train.js@@</script>
+<script>
+@@76_events.js@@</script>
+<script>
+@@80_audio.js@@</script>
+<script>
+@@85_ui.js@@</script>
+<script>
+@@90_bot.js@@</script>
+<script>
+@@99_main.js@@</script>
+</body>
+</html>
