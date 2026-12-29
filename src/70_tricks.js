@@ -115,9 +115,9 @@ const R = {
   keyCircle(b) { if (b.length !== 3) return false; const i = b.map(x => RING.indexOf(x)); if (i.includes(-1)) return false; const s = (i[1] - i[0] + 4) % 4; return (s === 1 || s === 3) && (i[2] - i[1] + 4) % 4 === s; },
   /* gesture events in, tokens out. late = we are inside a recovery: remember instead of starting */
   feed(ty, d, late, seen = R.seen) {
-    if (ty === 'down') { R.seen = true; R.path = [[I.x, I.y]]; R.swallow = false; return; }
+    if (ty === 'down') { R.seen = true; R.path = [[I.x, I.y]]; R.p0 = I.downAt; R.swallow = R.held = false; return; }
     if (ty === 'move') { if (I.down && R.path.length) { const p = R.path[R.path.length - 1], u = I.rect.height * .012; if (Math.hypot(I.x - p[0], I.y - p[1]) > u && R.path.length < 240) R.path.push([I.x, I.y]); } return; }
-    if (ty === 'up') { const m = R.circle() ? ['circle'] : R.bend(); if (m) { R.swallow = true; for (const q of m) R.token(q, late); } R.path = []; return; }
+    if (ty === 'up') { const m = R.p0 !== I.downAt || (d && d.t === 9) ? null : R.circle() ? ['circle'] : R.bend(); if (m) { R.swallow = true; for (const q of m) R.token(q, late); } R.path = []; return; }
     if (ty !== 'tap' && ty !== 'flick' && ty !== 'hold') return;
     const key = d && d.src === 'key' && ty === 'flick';
     if (!key && d && d.src && !seen) return;              // the press belonged to something else
@@ -288,12 +288,14 @@ TF.opener = function* (k) {
     const path = Array.from({ length: 25 }, (_, i) => { const u = i / 24, x = (u - .5) * 5.4; return [F(x), z + (.16 * Math.sin((x / 6.2 + .5) * 9.4)) * 1.5]; }), S0 = path[0]; pose('bow', 1); sfx('gong', { vol: .7 });
     /* the bottle comes in, twirling */
     yield k.anim(.55, u => { bot.pos = [L(-3.8, S0[0], u), .75 + Math.sin(u * Math.PI) * 1.1, L(1.6, S0[1] + .25, u)]; bot.rot = [0, 0, -u * TAU * 2]; }, E.out); sfx('catch', { at: bot.pos });
-    let front = .06, drip = 0; const pour = yield during(k.push({ path, max: 4.6, time: 4.2, onMove: (p, u, sp, wob) => { front = u; const on = I.down; bot.pos = [p[0], .78 + wob * .15 + (on ? 0 : .12), p[1] + .1]; bot.rot = [0, 0, TF.damp(bot.rot[2], on ? -2.25 - Math.sin(k.S.t * 14) * wob * .5 : -.9, 14, TF.dt)]; mo.p[0] = (p[0] / F(1) + 3.1) / 6.2; } }), dt => { drip += dt * (I.down ? 70 : 0); if (drip > 1 && !TF.simming) { drip = 0; TF.puff({ pos: [bot.pos[0] + .42, bot.pos[1] - .3, bot.pos[2]], vel: [TF.rand(-.1, .1), -.8, 0], size: .034, life: .45, color: '#ffb52e', shape: 5, grav: 8, floor: .02 }); } });
+    /* the first three shifts: nobody has shown the bottle yet, so both steps and the shift clock wait for the first touch */
+    const wait = !TF.simming && !TF.bot.on && k.S.kind === 'shift' && TF.career && TF.career.profile.totals.shifts < 3 ? 9 : 0, patient = (dt, v) => { if (v.idle) k.S.dur += dt; };
+    let front = .06, drip = 0; const pour = yield during(k.push({ path, max: 4.6, time: 4.2, wait, onMove: (p, u, sp, wob) => { front = u; const on = I.down; bot.pos = [p[0], .78 + wob * .15 + (on ? 0 : .12), p[1] + .1]; bot.rot = [0, 0, TF.damp(bot.rot[2], on ? -2.25 - Math.sin(k.S.t * 14) * wob * .5 : -.9, 14, TF.dt)]; mo.p[0] = (p[0] / F(1) + 3.1) / 6.2; } }), (dt, v) => { patient(dt, v); drip += dt * (I.down ? 70 : 0); if (drip > 1 && !TF.simming) { drip = 0; TF.puff({ pos: [bot.pos[0] + .42, bot.pos[1] - .3, bot.pos[2]], vel: [TF.rand(-.1, .1), -.8, 0], size: .034, life: .45, color: '#ffb52e', shape: 5, grav: 8, floor: .02 }); } });
     const cover = pour.ok ? (pour.q === 'perfect' ? 1 : .85) : C(pour.u || 0) * .8, last = path[Math.round((pour.u || .05) * 24)]; if (cover > .3) { k.say(pour.q === 'perfect' ? 'Smooth pour' : 'Poured', [last[0], .8, last[1]], pour.q === 'perfect' ? 'perfect' : 'good'); }
     yield k.anim(.22, u => { bot.pos[1] = .78 + u * 2.4; bot.pos[0] = last[0] + u * 1.6; bot.rot[2] = -2.2 - u * 7; }, E.in); bot.visible = false; H.hidden = false; yield settle();
     /* spark: hold and release */
     let v = 0; const sp = [C(hx(), F(-2.2), F(2.2)), .05, z]; pose('roar', 1.5);
-    const r = yield during(k.hold({ at: sp, zone: [.62, .84], speed: .95, limit: 2.6, r: .62, onCharge: q => { v = q; } }), dt => { H.lift = .3 + v * .5; H.tilt = -v * .8; glow = { pos: [sp[0], .5, z], col: [1, .55, .2], p: .4 + v * 2.4 }; if (!TF.simming && TF.rand() < dt * (8 + v * 60)) fx('sparks', [H.pos[0], H.pos[1], H.pos[2] - .2], 2); });
+    const r = yield during(k.hold({ at: sp, zone: [.62, .84], speed: .95, limit: 2.6, wait, r: .62, onCharge: q => { v = q; } }), (dt, w) => { patient(dt, w); H.lift = .3 + v * .5; H.tilt = -v * .8; glow = { pos: [sp[0], .5, z], col: [1, .55, .2], p: .4 + v * 2.4 }; if (!TF.simming && TF.rand() < dt * (8 + v * 60)) fx('sparks', [H.pos[0], H.pos[1], H.pos[2] - .2], 2); });
     yield k.anim(.08, u => { H.lift = .8 * (1 - u); H.tilt = -.8 * (1 - u); }); glow = null;
     if (!r.ok || cover < .15) { sfx('miss'); fx('smoke', [sp[0], .1, z], 10); fx('fire', [sp[0], .06, z], { power: .35, dur: .2 }); k.fail(line(cover < .15 ? ['No oil. No fire. No problem?', 'Lit the air. It declined.'] : ['Fizzle! Somebody claps politely.', 'A birthday candle would be braver.', 'There go the eyebrows.']), { at: sp, pen: 3 }); crowd('laugh', .7); mo.p[0] = 0; yield k.wait(.5); return; }
     /* ignition: the wall races both ways from the left edge */

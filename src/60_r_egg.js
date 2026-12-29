@@ -32,7 +32,8 @@ TF.pattern('egg_white', `float r=1.-vC.a;float c=uP.x;float n=fbm(vec3(vO.xz*4.,
  float lace=smoothstep(.80,1.,r+(n-.5)*.5+(fine-.5)*.12)*smoothstep(.45,1.05,c);float over=smoothstep(1.1,1.7,c);
  s.alb=mix(s.alb,vec3(.42,.19,.045),lace*.85);s.alb=mix(s.alb,vec3(.20,.075,.018),clamp(over*(.55+.6*r+.5*(n-.4)),0.,1.)*.95);s.alb=mix(s.alb,vec3(.015,.012,.01),smoothstep(1.45,1.8,c)*.92);
  s.rough=mix(.07,.36,set);s.rough=mix(s.rough,.8,over);s.coat=mix(1.,.45,set)*(1.-over);s.sss=.55*set;s.ao=1.;
- s.N=bump(s.N,bub*.5+n*.4+lace*fine*.25,.03+.03*set);s.emit+=vec3(1.,.62,.2)*uP.y*(.25+.4*smoothstep(.4,1.,r));`);
+ float pz=max(pxl(vO.x),pxl(vO.z)),kb=smoothstep(.022,.008,pz),kf=smoothstep(.018,.006,pz);s.alb*=1.-.10*bub*(1.-kb);
+ s.N=bump(s.N,bub*.5*kb+n*.4+lace*fine*.25*kf,.03+.03*set);s.emit+=vec3(1.,.62,.2)*uP.y*(.25+.4*smoothstep(.4,1.,r));`);
 
 const cache = {}, once = (id, f) => cache[id] || (cache[id] = f());
 const whiteGeo = v => once('w' + v, () => { const pts = [[1, 0], [1.0, .012], [.95, .026], [.84, .032], [.66, .034], [.42, .040], [.2, .046], [0, .048]]; const g = Geo.lathe(pts, 52);

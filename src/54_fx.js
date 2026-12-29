@@ -297,7 +297,9 @@ const showFrame = dt => { const S = G.S, playing = !!(S && S.phase !== 'over'), 
   if (handTrail && !(playing && (warm > .3 || on))) { handTrail.kill(); handTrail = null; }
   /* kiai: ring of fire round the grill, embers from everywhere */
   if (on && dt > 0) { kiaiT += dt; const w = TF.GRILL.w / 2, d = TF.GRILL.d / 2; for (let i = N(dt * 62); i > 0; i--) { const side = R(), x = side < .5 ? R(-w, w) : (Math.random() < .5 ? -w : w) + R(-.3, .3), z = side < .5 ? -d - R(.1) : R(-d, d + .6); pEmber.color = c.hexCore; pEmber.color2 = c.hexMid; pEmber.life = R(1, 2.2); pEmber.size = R(.008, .024); puff(x, R(.4), z, R(-.3, .3), R(1, 2.4), R(-.2, .2), pEmber); } }
-  if (wasK && !on) kiaiEnd(); wasK = on;
+  if (wasK && !on) kiaiEnd(); wasK = on; };
+/* glued to the lens, so it is placed after the camera has moved */
+const lensFrame = () => { const c = ramp();
   if (nKiai) { nKiai.visible = kiai > .01; if (nKiai.visible) { const cam = TF.cam, f = TF.v.norm(TF.v.sub(cam.at, cam.eye)), D = .32, hh = Math.tan(cam.fov * Math.PI / 360) * D * 1.04, asp = TF.gl.w / TF.gl.h; nKiai.pos[0] = cam.eye[0] + f[0] * D; nKiai.pos[1] = cam.eye[1] + f[1] * D; nKiai.pos[2] = cam.eye[2] + f[2] * D; nKiai.rot[1] = Math.atan2(-f[0], -f[2]); nKiai.rot[0] = Math.asin(C(f[1], -1, 1)); nKiai.scl[0] = hh * 2 * asp; nKiai.scl[1] = hh * 2; const m = nKiai.mat; m.p[0] = clock * 1.5 % 500; m.p[1] = kiai * (TF.opt.motion ? .55 : 1); m.p[2] = TF.opt.motion || TF.opt.flash ? 1 : 0; m.p[3] = asp; m.color = c.mid; m.emit = c.core; } } };
 const kiaiStart = () => { const c = ramp(), w = TF.GRILL.w / 2, d = TF.GRILL.d / 2, h = TF.hand.pos; kiaiT = 0; FX.nova([h[0], .03, h[2]], { speed: 3.8, height: .72, dur: .5 }); FX.star([h[0], h[1] + .55, h[2]], c.hexCore, .85); pulse(h, c.mid, 2.6, 4); if (!TF.opt.motion) { TF.cam.shake(.5); TF.cam.punch(.8); }
   const o = { height: .55, dur: Infinity, run: .5, smoke: 0, ember: 3, light: 0, blue: 0, layers: 2, gap: .09 }; edge = [FX.flameWave([-w, 0, -d - .02], [w, 0, -d - .02], Object.assign({}, o, { light: 5 })), FX.flameWave([-w - .05, 0, d], [-w - .05, 0, -d], o), FX.flameWave([w + .05, 0, d], [w + .05, 0, -d], o)]; };
@@ -310,7 +312,7 @@ let shockAb = 0;
 const grade = {}; const put = (k, d) => { const P = TF.post, g = grade[k] || (grade[k] = { base: P[k], wrote: P[k] }); if (P[k] !== g.wrote) g.base = Math.abs(P[k] - g.wrote) < Math.abs(P[k] - g.base) ? P[k] - (g.d || 0) : P[k]; /* nearer to our value = someone easing it, nearer to the base = someone setting it */ g.d = d; g.wrote = P[k] = g.base + d; };
 const tint = { base: [1, 1, 1], wrote: null }, tintOut = [1, 1, 1];
 const gradeFrame = dt => { shockAb = Math.max(0, shockAb - dt * 2.2); const w = warm * (1 - kiai), k = kiai, f = TF.opt.flash ? .5 : 1, h = Math.min(1, heatNow / 3);
-  put('haze', Math.min(2.6, Math.max(0, heatNow - .6) * .9) + w * .5 + k * .7); put('aberr', (k * .18 + shockAb * 1.4) * (TF.opt.motion ? 0 : 1)); put('sat', w * .06 + k * .06); put('contrast', w * .02 + k * .06); put('vignette', w * .06 + k * .11 + h * .05); put('bloom', w * .04 + k * .10 * f); put('dof', -k * .9 * (grade.dof ? grade.dof.base : TF.post.dof)); 
+  put('haze', Math.min(2.6, Math.max(0, heatNow - .6) * .9) + w * .5 + k * .7); put('aberr', (k * .18 + shockAb * 1.4) * (TF.opt.motion || TF.game.paused ? 0 : 1)); put('sat', w * .06 + k * .06); put('contrast', w * .02 + k * .06); put('vignette', w * .06 + k * .11 + h * .05); put('bloom', w * .04 + k * .10 * f); put('dof', -k * .9 * (grade.dof ? grade.dof.base : TF.post.dof)); 
   const t = TF.post.tint; if (t !== tintOut) tint.base = t.slice(); tintOut[0] = tint.base[0] * (1 + w * .035 + k * .055); tintOut[1] = tint.base[1] * (1 - k * .015); tintOut[2] = tint.base[2] * (1 - w * .06 - k * .10); TF.post.tint = tintOut; };
 
 /* =====================================================================================
@@ -362,7 +364,8 @@ TF.on('mode', () => { FX.clear(); warm = kiai = 0; wasK = false; edge = []; heat
 TF.mod({ name: 'fx',
   init() { nSplat = flat('fx_splat', 46, { rough: .3 }); nGlow = flat('fx_glow', 40, { blend: 'add', unlit: true, order: 1 }); nOil = flat('fx_oil', 8, { blend: 'alpha', rough: .06, order: 0 }); nKiai = TF.node({ name: 'fx-kiai', geo: mkCard().move(0, -.5, 0), shadow: false, reflect: false, visible: false, mat: TF.mat({ pat: 'fx_kiai', blend: 'alpha', unlit: true, double: true, order: 90 }) }); TF.root.add(nSplat, nGlow, nOil, nKiai); },
   frame(dt) { if (off() || !nGlow) return; if (G.paused) dt = 0; const vt = dt * (G.S && G.S.kiaiT > 0 ? .6 : 1); clock += vt; nGlow.instN = 0; if (jobs.length && vt > 0) { const due = []; let j = 0; for (const q of jobs) { q.t -= vt; if (q.t <= 0) due.push(q); else jobs[j++] = q; } jobs.length = j; for (const q of due) q.fn(); }
-    dishFrame(vt); fireFrame(vt); trailFrame(vt); showFrame(dt); flatFrame(vt); lightsFrame(dt); gradeFrame(dt); }
+    dishFrame(vt); fireFrame(vt); trailFrame(vt); showFrame(dt); flatFrame(vt); lightsFrame(dt); gradeFrame(dt); },
+  lens() { if (!off() && nGlow) lensFrame(); }
 });
 })();
 

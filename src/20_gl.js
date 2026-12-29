@@ -96,7 +96,7 @@ float snc(float w){w*=3.14159;return w<.02?1.:w>3.14159?0.:sin(w)/w;}
 float pxl(float g){return length(vec2(dFdx(g),dFdy(g)));}
 `;
 const FS = p => `#version 300 es
-precision highp float;precision highp sampler2DShadow;
+precision highp float;precision highp int;precision highp sampler2DShadow;   /* int is 16 bits by default here, and phones mean it: the packed lamp list needs 32 */
 in vec3 vW,vO;centroid in vec3 vN;in vec2 vU;centroid in vec4 vC;in vec4 vI;layout(location=0) out vec4 oC;
 ${PASSU}  // rough metal alpha unlit / sss coat rim -
 uniform sampler2DShadow uShT;uniform int uLS;uniform sampler2D uRefl,uMap;
@@ -153,9 +153,9 @@ const cam = TF.cam = {
   base: { eye: [0, 3.55, 4.75], at: [0, .42, -1.0], fov: 45 }, play: { eye: [0, 3.55, 4.75], at: [0, .42, -1.0], fov: 45, dz: 0, dr: 0 }, safe: null, dirty: true, dz: 0, dr: 0, lw: 0, lh: 0, eye: [0, 3.55, 4.75], at: [0, .42, -1.0], fov: 45, override: null, mix: 0, sh: 0, pun: 0, roll: 0, off: [0, 0, 0], vp: M.id(), ivp: M.id(), view: M.id(),
   shake(a = .3) { cam.sh = Math.max(cam.sh, a * (TF.opt.motion ? 0 : TF.opt.shake)); }, punch(a = .3) { if (!TF.opt.motion) cam.pun = Math.max(cam.pun, a); },
   /* cinematic shot: pose {eye, at, fov}, holds for dur seconds, eased in/out. Pointer mapping uses the live camera, so keep shots short during play. */
-  shot(pose, dur = 1, ease = .25) { if (TF.opt.motion && dur < 90) return; cam.cut = { pose: typeof pose === 'function' || dur >= 90 ? pose : cam.fit(pose), t: 0, dur, ease }; }, endShot() { if (cam.cut) { cam.cut.dur = Math.min(cam.cut.dur, cam.cut.t + cam.cut.ease); } },
+  shot(pose, dur = 1, ease = .25) { if (TF.opt.motion && dur < 90 || cam.cut && cam.cut.dur > 1e6) return; cam.cut = { pose: typeof pose === 'function' || dur >= 90 ? pose : cam.fit(pose), t: 0, dur, ease }; }, endShot() { if (cam.cut) { cam.cut.dur = Math.min(cam.cut.dur, cam.cut.t + cam.cut.ease); } },
   /* shots are composed for a wide screen. On a narrow one: step back and widen the lens by equal parts, and aim so the subject sits in the middle of the free part of the screen */
-  fit(p) { const a = R.w / R.h, s = cam.safe, k = Math.sqrt(TF.lerp(1, TF.clamp(1.5 / a, 1, 2.2), .75)), yc = s ? (s.top + s.b) / 2 / R.h : .5; if (k < 1.01 && Math.abs(yc - .5) < .03) return p; const d = V.sub(p.eye, p.at), D = V.len(d), t = Math.tan((p.fov || 45) * Math.PI / 360) * k; const at = [p.at[0], p.at[1] - D * k * t * (1 - 2 * yc), p.at[2]]; return { eye: V.add(p.at, V.mul(d, k)), at, fov: 2 * Math.atan(t) * 180 / Math.PI, dz: D * (k - 1), dr: D * (k - 1) }; },
+  fit(p) { const a = R.w / R.h, s = cam.safe, k = Math.sqrt(TF.lerp(1, TF.clamp(1.5 / a, 1, 2.2), .75)), yc = s ? (s.top + s.b) / 2 / R.h + .11 * TF.smooth(1.1, .7, a) /* upright, the shots aim a little higher: else they look under the counter */ : .5; if (k < 1.01 && Math.abs(yc - .5) < .03) return p; const d = V.sub(p.eye, p.at), D = V.len(d), t = Math.tan((p.fov || 45) * Math.PI / 360) * k; const at = [p.at[0], p.at[1] - D * k * t * (1 - 2 * yc), p.at[2]]; return { eye: V.add(p.at, V.mul(d, k)), at, fov: 2 * Math.atan(t) * 180 / Math.PI, dz: D * (k - 1), dr: D * (k - 1) }; },
   /* where the camera stands while you cook. Runs when the screen or the HUD changes, never per frame. */
   layout() { const W = R.w, H = R.h, a = W / H, b = cam.base; cam.lw = W; cam.lh = H; cam.dirty = false; const s = cam.safe = (TF.ui && TF.ui.safe && TF.ui.safe()) || { l: 0, r: W, top: H * .12, t: H * .2, b: H * .86 };
     const m = Math.max(TF.smooth(1.55, 1.34, a), TF.smooth(540, 440, H)), fx = TF.lerp(TF.fieldMin || .8, 1, TF.smooth(.72, 1.1, a)); if (fx !== TF.GRILL.fx) { TF.GRILL.fx = fx; TF.GRILL.w = 6.6 * fx; TF.emit('field', { fx }); }
@@ -227,19 +227,23 @@ const FIN = `#version 300 es
 precision highp float;in vec2 uv;out vec4 o;uniform sampler2D uA,uB,uC;uniform highp sampler2D uD;uniform float uTime,uBloom,uExp,uVig,uGrain,uDof,uFocus,uRange,uSat,uCon,uAb,uHaze,uWhite;uniform vec3 uTint;uniform vec4 uHz;uniform vec2 uRes;uniform vec3 uSz;
 vec3 tk(vec2 p){vec3 c=max(texture(uA,p).rgb,0.);return c/(1.+max(c.r,max(c.g,c.b)));}
 /* scene smaller than the canvas: Catmull-Rom in 5 reads instead of the browser's soft stretching. uSz = scene width, height, strength (0 = plain read) */
+/* the scene has more pixels than the canvas: four taps a quarter of a canvas pixel out, bright spots tamed first */
+vec3 mean4(vec2 p){vec2 d=.25/uRes,e=vec2(d.x,-d.y);vec3 r=min((tk(p+d)+tk(p-d)+tk(p+e)+tk(p-e))*.25,.985);return r/(1.-max(r.r,max(r.g,r.b)));}
 vec3 sharp(vec2 p){vec2 s=uSz.xy,x=p*s,c=floor(x-.5)+.5,f=x-c;float B=uSz.z;vec2 w0=B*f*(-1.+f*(2.-f)),w1=1.+f*f*((B-3.)+(2.-B)*f),w2=f*(B+f*((3.-2.*B)+(B-2.)*f)),w3=B*f*f*(f-1.),w=w1+w2;vec2 a=(c-1.)/s,d=(c+2.)/s,m=(c+w2/w)/s;vec3 r=tk(vec2(m.x,a.y))*w.x*w0.y+tk(vec2(a.x,m.y))*w0.x*w.y+tk(m)*w.x*w.y+tk(vec2(d.x,m.y))*w3.x*w.y+tk(vec2(m.x,d.y))*w.x*w3.y;r/=w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y;r=clamp(r,0.,.985);return r/(1.-max(r.r,max(r.g,r.b)));}
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float lin(float d){float z=d*2.-1.;return 2.*.1*60./(60.1-z*59.9);}
 vec3 aces(vec3 x){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081);return clamp(b*x,0.,1.);}
+/* contrast round middle grey. Below it a straight line would cut every dark value to pure black, with a hard edge: this curve has the same slope at .18 and runs softly into black */
+vec3 toe(vec3 c){float t=.18*max(uCon-1.,0.)/(2.-uCon);return c*c*(.18+t)/(max(c+t,1e-5)*.18);}
 void main(){vec2 p=uv;
  if(uHaze>0.){float m=smoothstep(uHz.x-.05,uHz.x+.06,uv.y)*smoothstep(uHz.y+.22,uHz.y,uv.y)*smoothstep(uHz.z,uHz.z+.12,uv.x)*smoothstep(uHz.w,uHz.w-.12,uv.x);float a=n(vec2(uv.x*46.,uv.y*24.-uTime*2.3))-.5;p+=vec2(a,a*.5)*.0035*uHaze*m;}
- vec3 c=uSz.z>0.?sharp(p):max(texture(uA,p).rgb,0.);
+ vec3 c=uSz.z>0.?sharp(p):uSz.z<0.?mean4(p):max(texture(uA,p).rgb,0.);
  if(uAb>0.){vec2 d=(p-.5)*uAb*.012;c.r=texture(uA,p+d).r;c.b=texture(uA,p-d).b;}
  if(uDof>0.){float z=lin(texture(uD,p).r);float k=smoothstep(uFocus,uFocus+uRange,z)*uDof;if(k>0.){c=mix(c,texture(uC,p).rgb,k);}}
  vec3 bl=texture(uB,p).rgb;c+=bl*uBloom;
  c*=uExp*uTint;vec2 q=uv-.5;c*=1.-uVig*smoothstep(.15,.95,dot(q,q)*2.2);
- c=aces(c);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,uSat);c=mix(vec3(.18),c,uCon);c=mix(c,vec3(1.,.97,.9),uWhite);
+ c=aces(c);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,uSat),0.);c=mix(toe(c),mix(vec3(.18),c,uCon),step(.18,c));c=mix(c,vec3(1.,.97,.9),uWhite);
  c=pow(max(c,0.),vec3(1./2.2));vec2 gp=uv*uRes+fract(uTime)*61.;c+=(h(gp)+h(gp+vec2(37.,11.))-1.)*uGrain;o=vec4(c,1);}`;
 
 /* ---------- grill marks: flat gameplay graphics, queued every frame ----------
@@ -275,7 +279,7 @@ const PV = `#version 300 es
 precision highp float;layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;layout(location=3) in vec4 d;uniform mat4 uVP;uniform vec3 uRt,uUp,uEye;out vec2 q;out vec4 vC;out vec4 vD;
 void main(){vec2 k=vec2(gl_VertexID&1,(gl_VertexID>>1)&1)*2.-1.;q=k;vC=b;vD=d;vec3 p=a.xyz;float s=a.w;if(length(c.xyz)>.001){vec3 v=c.xyz;vec3 e=normalize(uEye-p);vec3 x=normalize(cross(v,e));p+=x*k.x*s+v*k.y+normalize(v)*k.y*s;}else{float S=sin(c.w),C=cos(c.w);vec2 r=vec2(k.x*C-k.y*S,k.x*S+k.y*C);if(d.x>3.5&&d.x<4.5)r.y*=.25+.75*abs(cos(c.w*1.7+d.z*9.));p+=(uRt*r.x+uUp*r.y)*s;}gl_Position=uVP*vec4(p,1);}`;
 const PF = `#version 300 es
-precision highp float;in vec2 q;in vec4 vC;in vec4 vD;uniform float uTime;out vec4 o;${NOISE}
+precision highp float;precision highp int;in vec2 q;in vec4 vC;in vec4 vD;uniform float uTime;out vec4 o;${NOISE}
 void main(){float r=length(q),a=0.;vec3 c=vC.rgb;int s=int(vD.x+.5);float t=vD.y;
  if(s==0||s==7){float n=fbm(vec3(q*1.6+vD.z*37.,uTime*.35+vD.z*9.));a=smoothstep(1.,.15,r+(n-.5)*1.1);a*=s==7?.55:1.;c*=.75+.5*n;}
  else if(s==1){a=pow(max(0.,1.-abs(q.x)),2.)*pow(max(0.,1.-abs(q.y)),.7);c=mix(c,vec3(max(c.r,max(c.g,c.b))),a*.5);}
@@ -311,17 +315,24 @@ const setupGL = () => { gl.useProgram(null);
 
 /* the rungs of the picture, best first. s = scene pixels against the best (1.6 per CSS pixel, or the screen's own pixels if it has fewer), big/small = lamps per object, rd = reflection size 1/rd, rl = lamps in the reflection, dof = background blur, ms = edge smoothing samples. The last one is the floor: still sharp */
 const LAD = R.ladder = [{ s: 1, big: 8, small: 5, rd: 2, rl: 3, dof: 1, ms: 4 }, { s: .9, big: 8, small: 4, rd: 2, rl: 3, dof: 1, ms: 4 }, { s: .8, big: 6, small: 4, rd: 3, rl: 3, dof: 1, ms: 4 }, { s: .72, big: 6, small: 3, rd: 3, rl: 2, dof: 1, ms: 4 }, { s: .64, big: 5, small: 3, rd: 3, rl: 2, dof: 1, ms: 4 }];
-/* One step above the best, for small dense screens: 2 scene pixels per CSS pixel, never more than 1.9 million. Automatic quality takes it only when the GPU clock proves plenty of room; "High" takes it at once. Rung -1 */
-const LUX = Object.assign({}, LAD[0]);
+/* One step above the best (rung -1), only for a GPU with plenty of room: automatic quality takes it when the GPU clock proves it, "High" begins with it and falls back to the best if that is too much.
+   Phones: 2 scene pixels per CSS pixel instead of 1.6, at most 1.9 million. Computers with an ordinary monitor: 1.5 times as many each way as the screen has, averaged down, so patterns, eyes and edges stop crawling; at most 3.7 million.
+   Big and dense monitors (ultra-wide, 4K, MacBook): the screen's own pixels, up to 4K. The other rungs stop at 3.7 million */
+const LUX = Object.assign({}, LAD[0]), coarse = (() => { try { return matchMedia('(pointer:coarse)'); } catch (e) { return { matches: false }; } })();
 /* measured price of every rung against rung 0: dense screens (the canvas itself has 2 px per CSS px), ordinary monitors */
-const COST = () => R.extra ? [1, .55, .49, .42, .37, .33] /* the first jump really costs .7; written dearer on purpose, so a phone keeps a third of its GPU free and stays cool */ : (window.devicePixelRatio || 1) >= 1.5 ? [1, .89, .76, .68, .6] : [1, .89, .73, .65, .57];
+const COST = () => { const a = coarse.matches || (window.devicePixelRatio || 1) >= 1.5 ? [1, .89, .76, .68, .6] : [1, .89, .73, .65, .57]; if (!R.extra) return a;
+  /* the extra step: p times the pixels cost 1 + .74 (p - 1) times the time (measured: 1.43 with 1.56 times on phones, 1.92 with 2.25 times on monitors). Written dearer on purpose, on phones most, so the GPU keeps time free and stays cool */
+  const k = coarse.matches ? .55 : .9 / (1 + .74 * (LUX.s * LUX.s - 1)); return [1].concat(a.map(x => x * k)); };
 R.rung = 0; R.extra = 0; R.q = LAD[0];
 /* call on resize; also applies quality */
 R.resize = (cssW, cssH) => { const o = TF.opt.quality, dpr = Math.max(1, window.devicePixelRatio || 1); R.level = o === 'low' ? 0 : 2;
   let px = Math.min(1.6, dpr); px *= Math.min(1, Math.sqrt(3.7e6 / (cssW * cssH * px * px)));   /* never more than 2560x1440 pixels of scene, whatever the monitor */
-  LUX.s = Math.max(1, Math.min(dpr, 2, Math.sqrt(1.9e6 / (cssW * cssH))) / px); const i = o === 'high' ? (LUX.s > 1.1 ? -1 : 0) : o === 'medium' ? 2 : o === 'low' ? LAD.length - 1 : R.rung; R.q = i < 0 ? LUX : LAD[i]; R.now = i;
+  { const A = cssW * cssH, cap = coarse.matches ? Math.sqrt(1.9e6 / A) : Math.max(Math.sqrt(3.7e6 / A), Math.min(dpr, 2, Math.sqrt(8.3e6 / A)));
+    let x = Math.min(coarse.matches || dpr >= 2 ? Math.min(dpr, 2) : dpr * 1.5, 4096 / Math.max(cssW, cssH) /* the longest side some GPUs can draw */, cap); if (x > dpr && x < 1.2 * dpr) x = dpr;   /* a few more pixels than the screen has gain nothing (measured) */
+    LUX.s = x / px < 1.08 ? 1 : x / px; }
+  const i = o === 'high' ? (LUX.s > 1 ? (Q && auto() ? Math.min(0, R.rung) : -1) : 0) : o === 'medium' ? 2 : o === 'low' ? LAD.length - 1 : R.rung; R.q = i < 0 ? LUX : LAD[i]; R.now = i;
   const c = Math.min(dpr, 2, px * 1.5), cw = Math.max(16, Math.round(cssW * c)), ch = Math.max(16, Math.round(cssH * c)), w = Math.max(16, Math.round(cssW * px * R.q.s)), h = Math.max(16, Math.round(cssH * px * R.q.s)); R.w = cssW; R.h = cssH; R.px0 = px;
-  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } if (w !== R.pw || h !== R.ph || !T || T.q !== R.q) { R.pw = w; R.ph = h; targets(); } };
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; R.stale = true; } if (w !== R.pw || h !== R.ph || !T || T.q !== R.q) { R.pw = w; R.ph = h; targets(); } };
 
 /* AUTO QUALITY for phones and computers. Pure logic: no DOM and no GL in here, so it can be tested on frame-time traces (simq.js) and dropped into 20_gl.js as it is.
 
@@ -336,15 +347,17 @@ const AutoQuality = o => {
   const BL = 40e3, GOAL = 1000 / 60, WIN = 1500, cost = o.cost, last = cost.length - 1, set = o.set || (() => { });
   let r = o.start || 0, pace = 1, cad = 0, free = !!o.free;       // rung; 1 = full rate, 2 = steady 30; the browser's own rhythm in ms; free = may draw faster than 60 on fast screens
   let T = 0, hold = 1500, since = 0, a = [], raw = [], span = 0, bad = 0, good = 0, cs = 0, cn = 0, gs = [];
-  let gaps = 0, blank = 0, heard = [], sure = -1e9, up = null, watch = false, back60 = 0, wait60 = 60e3, r30 = -1, other = false, peak = 0, asked = 0;      // peak = the heaviest load of the last minute or so, in ms at rung 0
+  let gaps = 0, blank = 0, heard = [], sure = -1e9, up = null, watch = false, back60 = 0, wait60 = 25e3, r30 = -1, other = false, peak = 0, asked = 0, again = 0;      // peak = the heaviest load of the last minute or so, in ms at rung 0
   const tryAt = cost.map(() => 0), wait = cost.map(() => 30e3); let nextL = 0, gapL = 3e3;
   const mid = l => { const s = l.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+  const own = () => free && cad ? Math.min(GOAL, cad) : GOAL;                                           // what the extra step has to fit: on a 144 Hz monitor smooth motion comes first
   const div = () => !cad || free ? 1 : Math.max(1, Math.floor(GOAL / cad + .1));                        // 120 Hz -> every 2nd callback, 144 -> 2nd, 240 -> 4th; 60, 75, 90 -> all
-  const want = () => pace === 2 ? Math.max(2 * GOAL, cad) : Math.max(GOAL, (cad || GOAL) * div());      // the frame time we ask for
+  const half = () => !cad ? 2 * GOAL : cad > 25 ? cad : cad * Math.max(2, Math.floor(2 * GOAL / cad + .1));                   // steady 30 in whole callbacks: 60 Hz -> 2, 75 -> 2 (37 fps), 90 -> 3, 120 -> 4, 144 -> 4
+  const want = () => pace === 2 ? half() : Math.max(GOAL, (cad || GOAL) * div());      // the frame time we ask for
   const fresh = ms => { a = []; raw = []; span = 0; cs = cn = 0; hold = Math.max(hold, ms); };
   const to = (rung, p, why) => { const n = r !== rung || pace !== p; r = rung; pace = p; gs = []; bad = good = 0; fresh(700); Q.why = why; if (n) set(r, pace === 2, why); };
   const fits = (i, ms) => peak * cost[i] <= ms, best = ms => { let i = 0; while (i < last && !fits(i, ms)) i++; return i; };
-  const steady = (gpu, why) => { const i = !gpu ? r : r30 >= 0 ? r30 : best(1.8 * GOAL); other = !gpu; back60 = T + wait60; wait60 = Math.min(wait60 * 4, 1800e3); for (let k = 0; k < i; k++) tryAt[k] = Math.max(tryAt[k], T + 10e3); watch = false; to(i, 2, why); };      // r30: the rung that was good at 30 before
+  const steady = (gpu, why) => { const i = !gpu ? r : r30 >= 0 ? r30 : best(.9 * half()); other = !gpu; back60 = T + wait60; wait60 = Math.min(wait60 * 4, 1800e3); for (let k = 0; k < i; k++) tryAt[k] = Math.max(tryAt[k], T + 10e3); watch = false; to(i, 2, why); };      // r30: the rung that was good at 30 before
 
   const down = (mean, late, lim, g, c) => {
     if (g && (g < .35 * mean || g + c < lim)) { const cpu = c > .6 * mean ? 'main thread' : 'something else'; if (pace === 1 && cad < 25 && (mean > 1.3 * lim || late > .3)) return steady(false, cpu + ' is the brake: steady 30, picture stays'); Q.why = cpu + ' is the brake: picture stays'; return; }
@@ -358,7 +371,7 @@ const AutoQuality = o => {
     const s = a.slice().sort((x, y) => x - y), n = s.length, lim = Math.max(GOAL, want()), k = Math.ceil(n * .92); let mean = 0; for (let i = 0; i < k; i++) mean += s[i] / k;      // the worst 8 % are hitches, not load
     const late = a.filter(x => x > 1.5 * lim).length / n, q = raw.slice(1).map((x, i) => (x + raw[i]) / 2).sort((x, y) => x - y)[raw.length * .2 | 0], c = cn ? cs / cn : 0, g = gs.length > 2 ? mid(gs) : 0, w = span;
     if ((!cad || q < .8 * cad) && T >= nextL) { gapL = Math.min(gapL * 3, 240e3); nextL = T + gapL; fresh(0); blank = 5; heard = []; return; }                              // callbacks come faster than we thought: a cap was lifted, listen again
-    if (free && a.filter(x => x > 1.5 * cad).length > .1 * n) free = false;                             // cannot hold 120/144: take an even half of it
+    if (free && a.filter(x => x > 1.5 * cad).length > .1 * n) { if (o.lux && !r && cad < .8 * GOAL) { tryAt[0] = T + wait[0]; wait[0] = Math.min(wait[0] * 4, 480e3); up = null; return to(1, pace, 'fast screen: the extra step has to go'); } free = false; }      // cannot hold 120/144: give up the extra step, then take an even half of it
     fresh(0); const near = watch || (g && g + .5 * c > .8 * lim), slow = near ? mean > 1.06 * lim || late > .07 : mean > 1.15 * lim || late > .15;    // stricter when the GPU clock says it is at its limit, and after a step down
     const now = (g ? Math.min(g + .5 * c, mean) : slow ? mean : 0) / cost[r]; peak = now + Math.max(0, peak - now) * Math.exp(-w / (g ? 45e3 : 90e3));      // submit-to-finish and frame time are both upper bounds of the GPU's work
     if (o.trace) o.trace({ t: T, rung: r, ms: mean, goal: lim, late, gpu: g, cpu: c, peak, slow, good });
@@ -368,10 +381,11 @@ const AutoQuality = o => {
       if (bad < 2 && mean < 2 * lim) return;                                                            // one bad window (1.5 s) proves nothing
       if (T - sure > (Math.abs(mean - asked) < .15 * asked ? 480e3 : 45e3)) { asked = mean; blank = 5; heard = []; return; }      // the browser's rhythm or our load? stop drawing for 5 callbacks and listen; the same trouble again: not before 8 minutes
       return down(mean, late, lim, g, c); }
-    bad = 0; watch = false; if (up && T - up.t > 9000) up = null;
+    bad = 0; watch = false; if (up && T - up.t > 9000) up = null; if (pace === 1 && T > back60 + 300e3) wait60 = 25e3;      // five good minutes: old trouble is forgotten
     if (late < .08 || idle) good += w; else good = Math.max(0, good - w);
-    if (pace === 2 && cad < 25 && good > 12e3 && (T > back60 || (g && !other)) && (!g || (fits(last, .75 * GOAL) && c < .6 * GOAL) || (T > back60 && good > BL && c < .6 * GOAL))) { watch = true; sure = T; r30 = r; return to(g ? best(.85 * GOAL) : last, 1, 'try 60 again'); }
-    if (r > 0 && good > (g ? 5e3 : 10e3)) { let i = r - 1; const blind = good > BL; const top = o.lux && !i; if (T < tryAt[i] || (top ? !g || !fits(0, .88 * GOAL) : !blind && !fits(i, .88 * lim))) return; while (g && !blind && i > 0 && T > tryAt[i - 1] && fits(i - 1, .85 * (o.lux && i === 1 ? GOAL : lim))) i--; up = { from: r, to: i, t: T, late, mean }; to(i, pace, 'room to spare: up'); }
+    const go60 = pace === 2 && cad < 25 && (T > back60 || (g && !other)) && (!g || (fits(last, .75 * GOAL) && c < .6 * GOAL) || (T > back60 && good > BL && c < .6 * GOAL));
+    if (go60 && good > 12e3) { watch = true; sure = T; r30 = r; return to(g ? best(.85 * GOAL) : last, 1, 'try 60 again'); }
+    if (r > 0 && !(go60 && g) && good > (g ? 5e3 : 10e3)) { let i = r - 1; const blind = good > BL; const top = o.lux && !i; if (T < tryAt[i] || (top ? !g || !fits(0, .88 * own()) : !blind && !fits(i, .88 * lim))) return; while (g && !blind && i > 0 && T > tryAt[i - 1] && fits(i - 1, .85 * (o.lux && i === 1 ? own() : lim))) i--; up = { from: r, to: i, t: T, late, mean }; to(i, pace, 'room to spare: up'); }      // smooth motion comes back before sharpness
   };
 
   const Q = {
@@ -379,19 +393,21 @@ const AutoQuality = o => {
     tick(dt, on = true) {
       T += dt; gaps = dt > 250 ? gaps + 1 : 0; if (gaps && gaps < 4) { fresh(1500); since = 0; blank = 0; bad = 0; return true; }      // tab was away, dialog, breakpoint; four in a row are no accident but a very slow machine
       if (blank) { heard.push(dt); if (--blank) return false; const was = cad; cad = mid(heard.slice(-3)); if (was && cad < .8 * was) { gapL = 3e3; nextL = 0; } sure = T; if (cad > 25 && pace === 2) pace = 1; since = 0; fresh(200); return true; }
-      raw.push(dt); since += dt; const gap = pace === 2 ? 2 * GOAL : cad * div(); if (cad && since < gap - .4 * cad) return false;                              // even pacing
+      raw.push(dt); since += dt; const gap = pace === 2 ? half() : cad * div(); if (cad && since < gap - .4 * cad) return false;                              // even pacing
       const f = since; since = 0; if (hold > 0) { hold -= f; raw = []; return true; } if (!on) { fresh(0); return true; }
       a.push(f); span += f; if (span > WIN && (a.length > 20 || span > 2 * WIN)) judge(); return true; },
     done(ms) { cs += ms; cn++; }, gpu(ms) { if (hold > 0) return; gs.push(ms); if (gs.length > 9) gs.shift(); },
-    check() { if (!blank) { blank = 5; heard = []; } }
+    check() { if (!blank) { blank = 5; heard = []; } if (o.free && !free && cad && again < 3 && fits(r, .9 * cad)) { again++; free = true; } }      // a fast monitor gets its own rhythm back once the load allows it
   };
   return Q;
 };
 /* automatic quality: Q decides, this part measures. R.tick once per callback of the browser (says whether to draw), R.tock after a drawn frame */
-let Q = null, fen = null, fT = 0, fN = 0; const mc = new MessageChannel(), auto = () => TF.opt.quality === 'auto' && !R.noGovern && !TF.capture;
-mc.port1.onmessage = () => { if (!fen) return; if (gl.getSyncParameter(fen, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(fen); fen = null; Q.gpu(performance.now() - fT); } else if (performance.now() - fT > 500) { gl.deleteSync(fen); fen = null; } else mc.port2.postMessage(0); };
-R.autoStart = start => { R.extra = LUX.s > 1.1 ? 1 : 0; const e = R.extra; Q = R.Q = AutoQuality({ cost: COST(), start: start + e, lux: !!e, trace: e => { R.auto = e; }, free: !matchMedia('(pointer:coarse)').matches, set: (i, s30, why) => { R.rung = i - e; R.resize(R.w, R.h); TF.emit('quality', { rung: i - e, steady30: s30, why }); } }); R.rung = start; R.resize(R.w, R.h); Q.check(); };
-R.tick = (dt, on) => Q && auto() ? Q.tick(dt, on) : true;
+let Q = null, fen = null, fT = 0, fP = 0, fN = 0; const mc = new MessageChannel(), auto = () => (TF.opt.quality === 'auto' || TF.opt.quality === 'high') && !R.noGovern && !TF.capture; let mode = '', first = 0;
+mc.port1.onmessage = () => { if (!fen) return; const n = performance.now(); if (n - fP < .9) return mc.port2.postMessage(0); fP = n;   /* once a millisecond is enough: in Safari every question goes to another process */
+  if (gl.getSyncParameter(fen, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(fen); fen = null; Q.gpu(n - fT); } else if (n - fT > 500) { gl.deleteSync(fen); fen = null; } else mc.port2.postMessage(0); };
+R.autoStart = s0 => { if (s0 !== undefined) first = s0; mode = TF.opt.quality; const high = mode === 'high', e = R.extra = LUX.s > 1 ? 1 : 0, c = COST(), start = high ? (e && R.benchMs > 25 ? 0 : -e) : first; if (high) c.length = 1 + e;   /* "High" has only the best step and the extra one */
+  Q = R.Q = AutoQuality({ cost: c, start: start + e, lux: !!e, trace: e => { R.auto = e; }, free: !matchMedia('(pointer:coarse)').matches, set: (i, s30, why) => { R.rung = i - e; R.resize(R.w, R.h); TF.emit('quality', { rung: i - e, steady30: s30, why }); } }); R.rung = start; R.resize(R.w, R.h); Q.check(); };
+R.tick = (dt, on) => { if (!Q || !auto()) return true; if (mode !== TF.opt.quality) R.autoStart(); else if ((LUX.s > 1 ? 1 : 0) !== R.extra) R.autoStart(Math.max(0, R.rung));   /* another window or monitor: the extra step came or went */ return Q.tick(dt, on); };
 R.tock = ms => { if (!Q || !auto()) return; Q.done(ms); if (!fen && fN++ % 12 === 0) { fen = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); fT = performance.now(); mc.port2.postMessage(0); } };
 R.check = () => { if (Q) Q.check(); };
 /* behind the loading screen: time a few finished frames, begin on a rung that is not hopeless (25 ms: a sleepy GPU gets the benefit of the doubt, Q does the rest) */
@@ -459,7 +475,7 @@ R.render = dt => { if (R.lost) return;
   /* final */
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); q = R.pf; gl.useProgram(q.p); const u = q.u; tx(0, T.col); tx(1, B[0].t2); tx(2, B[1].t2); tx(3, T.dep); gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1); gl.uniform1i(u.uC, 2); gl.uniform1i(u.uD, 3);
   const a = cam.project([-TF.GRILL.w / 2, 0, 1.4]), b = cam.project([TF.GRILL.w / 2, 0, -1.5]), rh = TF.input.rect; gl.uniform4f(u.uHz, a.ny * .5 + .5, b.ny * .5 + .5, a.nx * .5 + .45, b.nx * .5 + .55);
-  const F = [['uTime', R.time % 97], ['uBloom', P.bloom], ['uExp', P.exposure], ['uVig', P.vignette], ['uGrain', P.grain], ['uDof', R.q.dof ? P.dof : 0], ['uFocus', P.focus + cam.dz], ['uRange', P.range], ['uSat', P.sat], ['uCon', P.contrast], ['uAb', TF.opt.motion ? 0 : P.aberr], ['uHaze', TF.opt.motion ? 0 : P.haze], ['uWhite', TF.opt.flash ? 0 : P.white]]; for (const [n, v] of F) if (u[n]) gl.uniform1f(u[n], v); gl.uniform3fv(u.uTint, P.tint); gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform3f(u.uSz, T.w, T.h, T.w < cv.width ? .5 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+  const F = [['uTime', R.time % 97], ['uBloom', P.bloom], ['uExp', P.exposure], ['uVig', P.vignette], ['uGrain', P.grain], ['uDof', R.q.dof ? P.dof : 0], ['uFocus', P.focus + cam.dz], ['uRange', P.range], ['uSat', P.sat], ['uCon', P.contrast], ['uAb', TF.opt.motion ? 0 : P.aberr], ['uHaze', TF.opt.motion ? 0 : P.haze], ['uWhite', TF.opt.flash ? 0 : P.white]]; for (const [n, v] of F) if (u[n]) gl.uniform1f(u[n], v); gl.uniform3fv(u.uTint, P.tint); gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform3f(u.uSz, T.w, T.h, T.w < cv.width ? .5 : T.w > cv.width * 1.05 ? -1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
 };
 /* marks are immediate mode: the game loop calls this before each rebuild */
 R.clearMarks = () => { nmk = 0; };

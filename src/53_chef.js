@@ -389,7 +389,7 @@ const POSES = {
   roar: t => { const s = .014 * Math.sin(t * 61), k = S(0, .16, t); return { dy: -.03, spine: [L(.25, -.14, k) + s, 0, s], head: [L(.2, -.16, k), s * 2, 0], R: { p: [-1.30, .92 + s, .56], z: [.30, -.94, .0], y: [-.75, -.1, .6], g: 'grip', tool: 1 }, L: { p: [1.30, .92 - s, .56], ...hf(-1, [-.25, .1, .96], [.75, .55, .2]), g: 'fist' }, ex: 'roar' }; },
   juggle: t => { const a = t * 6.2, r = .10; return { balls: 1, spine: [-.03, .05 * Math.sin(a / 2), 0], head: [-.16, .10 * Math.sin(a / 2), 0], R: { p: [-.62, .42 + r * Math.sin(a), .82], ...hf(1, [.2, .1, .97], [-.05, -.98, .1]), g: 'open' }, L: { p: [.62, .42 - r * Math.sin(a), .82], ...hf(-1, [-.2, .1, .97], [.05, -.98, .1]), g: 'open' }, ex: 'grin' }; },
   wink: t => ({ spine: [.05, .20, -.07], head: [.02, -.16, .13], R: HOLDR, L: { p: [.58, .78, 1.06], ...hf(-1, [-.12, .08, .99], [.25, .97, 0]), g: 'point' }, ex: 'grin', wink: S(.12, .22, t % 2.6) * S(1.15, .95, t % 2.6) }),
-  present: t => ({ spine: [-.02, .10, -.03], head: [.06, -.20, .05], R: { p: [-.62, .84 + .02 * Math.sin(t * 1.7), 1.02], z: [.10 + .10 * Math.sin(t * .9), -.97, .12], y: [-.75, .1, .65], g: 'grip', tool: 1 }, L: HIPL, ex: 'proud' }),
+  present: t => ({ spine: [-.02, .10, -.03], head: [.06, -.20, .05], R: { p: [-.62, .84 + .02 * Math.sin(t * 1.7), 1.02], z: [.10 + .10 * Math.sin(t * .9), -.97, .12], y: [.45, .1, .88], g: 'grip', tool: 1 }, L: HIPL, ex: 'proud' }),
   torch: t => ({ spine: [-.03, .10, -.03], head: [.02, -.22, .06], R: { p: [-.78, .80 + .02 * Math.sin(t * 2), .98], ...hf(1, [.25, .05, .96], [-.05, -.98, .1]), g: 'open' }, L: HIPL, ex: 'grin', fire: 1 }),
   sad: t => ({ spine: [.22, 0, 0], head: [.28, .05 * Math.sin(t), .05], R: { p: [-.86, -.22, .42], z: [0, .3, -.95], y: [-.95, 0, .2], g: 'grip', tool: 1 }, L: { p: [.86, -.22, .42], ...hf(-1, [0, -.9, .4], [.95, 0, .2]), g: 'open' }, ex: 'sad' })
 };
@@ -539,7 +539,7 @@ const titleCam = on => { if (!on) { if (cine.view === 'title') leave(); return; 
 /* wardrobe: side = where on screen the chef stands */
 const previewCam = (on, o = {}) => { if (!on) { if (cine.view === 'preview') { leave(); if (TF.game.mode === 'title') titleCam(true); } return; } if (!geo) return; cine.side = o.side === undefined ? 1 : o.side; cine.slot = o.slot || null; place(HOME, PI + .12); B.root.visible = true; B.perform = false;
   const near = { hat: [4.3, 2.2, 2.30], coat: [5.6, 1.3, 1.15], spatula: [4.7, 1.6, 1.62], flame: [5.2, 1.4, 1.35] }[cine.slot] || [6.6, 1.5, 1.35]; const c = cine.cur || (cine.cur = near.slice());
-  enter('preview', t => { for (let i = 0; i < 3; i++) c[i] = TF.damp(c[i], near[i], 5, 1 / 60); const a = Math.sin(t * .35) * .30, d = c[0]; return fit([Math.sin(a) * d - .2, c[1] + .25, HZ - Math.cos(a) * d], [cine.side * d * .385, c[2] + .02 * d, HZ], 40, -cine.side * d * .385); }, 7, 3); if (!B.pend) pose(cine.slot === 'spatula' ? 'present' : cine.slot === 'flame' ? 'torch' : 'idle'); };
+  enter('preview', t => { for (let i = 0; i < 3; i++) c[i] = TF.damp(c[i], near[i], 5, 1 / 60); const a = Math.sin(t * .35) * .30, d = c[0]; return fit([Math.sin(a) * d - .2, c[1] + .25, HZ - Math.cos(a) * d], [cine.side * d * .385, c[2] + .02 * d, HZ], 40, -cine.side * d * (asp() > 1 ? .1 : .385)); }, 7, 3); if (!B.pend) pose(cine.slot === 'spatula' ? 'present' : cine.slot === 'flame' ? 'torch' : 'idle'); };
 /* results: chef in front of the audience, seen from the kitchen side, everyone looking at you */
 const resultCam = (on, r) => { if (!on) { if (cine.view === 'result') leave(); return; } if (!geo) return; const s = r ? r.stars || 0 : 2; place([-.2, 0, 2.95], .28); B.root.visible = true; B.perform = false; B.pose = s >= 2 ? 'victory' : s === 1 ? 'bow' : r && r.kind !== 'shift' ? 'hero' : 'facepalm'; B.pt = 0; B.pend = 0; cine.stars = s;
   enter('result', t => { const u = TF.ease.out(C(t / 2.6)), a = Math.sin(t * .16) * .35; return fit([L(2.2, 1.2, u) + a, L(1.7, 2.3, u), L(6.0, 7.9, u)], [L(.3, 1.2, u) + a * .4, L(1.7, 1.42, u), L(2.4, 0, u)], 41, -1.2); }, 9, 6); if (back) back.visible = false; };
@@ -609,11 +609,12 @@ TF.mod({ name: 'chef',
     if (cine.playing) { const c = cam.cut; if (!c || c.t - .55 >= INTRO) { endIntro(); TF.input.to(TF.input.x, TF.input.y); } else if (c.t - .55 > CUT) { B.root.visible = false; if (back) back.visible = false; } }
     if (F.hbT) { F.hbT -= dt; if (F.hbT <= 0) { F.hbT = 0; F.hb = 1; } }
     if (cine.want) { cine.want.t -= dt; if (cine.want.t <= 0) { const w = cine.want; cine.want = null; if (S0 && g.running && !timing()) portrait(w.p); } }
-    portUpdate(dt); spotUpdate(dt);
+    spotUpdate(dt);
     const body = B.root.visible, fp = !!S0 && !cine.view && S0.phase !== 'over' && !isDemo(); F.R.n.visible = F.L.n.visible = fp; const work = fp || (body && B.perform && !!S0);
     B.titleish = !fp; if (work) tools(dt, fp); else { F.sp.visible = F.fk.visible = F.hatN.visible = false; }
     dimKey(body && !cine.port); if (body) { rigUpdate(dt, false); stageLight(); }
-  }
+  },
+  lens(dt) { if (geo) portUpdate(TF.game.paused ? 0 : dt); }
 });
 })();
 

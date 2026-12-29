@@ -115,7 +115,7 @@ const VENUES = [
 const L = (id, name, jp, blurb, rules, foods, party, dessert, mods, goals, more) => Object.assign({ id, venue: id.replace(/\d+$/, ''), name, jp, blurb, rules, foods, party, dessert, dur: 90, mods: Object.assign({}, mods, { drain: T.drain[id] * (mods.drain || 1) }), goals, boss: /4$/.test(id), stars: { tips: T.stars[id][0], plates: T.stars[id][1] } }, more || {});
 const LEVELS = [
   /* ---- Lantern Alley: egg, onion, shrimp ---- */
-  L('alley1', 'Soft Opening', '初日', 'Two customers, one egg order. One of them only came in to dry off.', ['A patient crowd: the meter drains slowly'],
+  L('alley1', 'Soft Opening', '初日', 'Two customers, one egg order. One of them only came in to dry off.', ['A patient crowd: the Crowd lantern drains slowly'],
     ['egg'], ['salaryman', 'tourist'], false, { drain: .8, requests: 0 },
     [GO.plates(3, 10), GO.beat('hearts', DRAW, 2, 'Draw 2 yolk pictures', 10), GO.combo(4, 15)], { dur: 75 }),
   L('alley2', 'Rainy Regulars', '雨宿り', 'They have eaten here every night for nine years and would like to see something new.', ['Onion is on the menu', 'Volcano beats pay 1.5x'],
@@ -144,7 +144,7 @@ const LEVELS = [
   L('harbor1', 'Windy Pier', '海風', 'Lovely sea breeze tonight. It has already taken two hats and a menu.', ['Wind: landing rings drift while food is in the air', 'Tosses pay 1.3x', 'Zucchini is on the menu'],
     ['zucchini', 'shrimp', 'egg', 'steak'], ['tourist', 'uncle', 'kid', 'punk'], 'crepe', { wind: 1, trickPay: { flip: 1.3, toss: 1.3, sky: 1.3, double: 1.3 }, requests: 1 },
     [GO.food('zucchini', 2, 'Serve 2 zucchini', 20), GO.steady(3, 25), GO.stride(4, 25)]),
-  L('harbor2', 'Bachelor Party', '前夜祭', 'The groom would like fire. The best man would like more fire. The groom has regrets.', ['Anything on fire pays 1.6x', 'Loud crowd: the meter drains faster, tips pay 1.2x'],
+  L('harbor2', 'Bachelor Party', '前夜祭', 'The groom would like fire. The best man would like more fire. The groom has regrets.', ['Anything on fire pays 1.6x', 'Loud crowd: the Crowd lantern drains faster, tips pay 1.2x'],
     ['steak', 'onion', 'shrimp', 'zucchini'], ['punk', 'uncle', 'birthday', 'salaryman', 'influencer'], 'flambe', { beatPay: { [FIRE]: 1.6 }, drain: 1.12, tipPay: 1.2, requests: 1.5 },
     [GO.beat('fire', FIRE, 5, 'Land 5 fire beats', 25), GO.kiai(4, 25), GO.peak(30)]),
   L('harbor3', "Fishermen's Supper", '漁師飯', 'Up since three, home by ten, and no patience for a dry scallop.', ['Seafood beats pay 1.4x', 'Scallops are on the menu', 'Hungry crew: plates pay 1.4x'],
@@ -160,7 +160,7 @@ const LEVELS = [
   L('skyline2', 'Health Inspector', '検査官', 'A clipboard, a tiny flashlight, and no sense of wonder. Yet.', ['Drops and burns cost 1.8x', 'The Inspector pays 4x for a perfect plate'],
     ['egg', 'noodles', 'scallop', 'zucchini', 'rice'], ['salaryman', 'scientist', 'critic', 'tourist'], 'crepe', { diff: { pen: 1.8 }, guestPay: { scientist: { perfect: 4, over: 0 } }, requests: .7 },
     [GO.steady(1, 40), GO.clean(25), GO.perfect(3, 35)]),
-  L('skyline3', 'The Merger', '商談', 'Nine figures on the table, and they keep looking at the lobster.', ['Big spenders: crowd tips pay 1.4x', 'Short attention: the meter drains 1.25x faster', 'Lobster is on the menu'],
+  L('skyline3', 'The Merger', '商談', 'Nine figures on the table, and they keep looking at the lobster.', ['Big spenders: crowd tips pay 1.4x', 'Short attention: the Crowd lantern drains 1.25x faster', 'Lobster is on the menu'],
     ['lobster', 'steak', 'noodles', 'shrimp'], ['businessman', 'businessman', 'critic', 'salaryman', 'influencer'], 'flambe', { tipPay: 1.4, drain: 1.25, requests: 1 },
     [GO.food('lobster', 2, 'Serve 2 lobsters', 35), GO.tips(65, 35), GO.variety(6, 35)]),
   L('skyline4', 'Idol Crew', 'アイドル', 'Four million followers, one encore, and they know every drum fill you do not.', ['Boss table', 'Rhythm (drum, thunder, heart rice) pays 1.6x', 'Double requests', 'Repeats go stale 1.3x faster'],
@@ -231,7 +231,7 @@ const ACH = [
   A('streak30', 'Metronome', '30 perfect beats without a miss', 40, (p, r) => r.bestStreak >= 30),
   A('peak', 'Standing Ovation', 'Fill the crowd meter to the top', 25, (p, r, q) => q.peak >= 99.5 && isShift(r)),
   A('empty', 'Tough Room', 'Empty the crowd meter, then finish with a star anyway', 30, (p, r, q) => q.low <= .5 && r.stars >= 1 && isShift(r), true),
-  A('comeback', 'Never in Doubt', 'Drop below 10 on the meter, then reach 90', 50, (p, r, q) => q.comeback),
+  A('comeback', 'Never in Doubt', 'Drop below 10 on the Crowd lantern, then reach 90', 50, (p, r, q) => q.comeback),
   A('kiai6', 'Deep Breaths', 'Unleash Kiai 6 times in one shift', 40, (p, r) => r.kiai >= 6),
   A('dessert', 'Room for Dessert', 'Finish 10 dessert finales', 40, p => p.totals.desserts >= 10),
   A('variety', 'Whole Bag of Tricks', 'Show 8 different tricks in one session', 50, (p, r) => kindsOf(r).length >= 8),
@@ -273,15 +273,17 @@ const cash = v => Math.round(v * 100) / 100;
 const byId = {}; LEVELS.forEach(l => { byId[l.id] = l; });
 const totalStars = () => LEVELS.reduce((n, l) => n + (P.stars[l.id] || 0), 0);
 const venueUnlocked = id => totalStars() >= (T.venueStars[id] || 0);
+/* Trick Attack is about variety: whoever owns fewer than three grill tricks borrows the first ones for the minute */
+const loan = () => { const own = P.owned.filter(id => TF.trickDefs[id] && TF.trickDefs[id].seq); return own.length > 2 ? [] : ['spin', 'toss', 'double'].filter(id => !own.includes(id)).slice(0, 3 - own.length); };
 const lockReason = id => { const l = byId[id]; if (!l) return ''; if (P.stars[id] > 0) return ''; if (!venueUnlocked(l.venue)) return `Earn ${T.venueStars[l.venue]} stars to open ${VENUES.find(v => v.id === l.venue).name}`; const v = VENUES.find(q => q.id === l.venue), i = v.levels.indexOf(id); if (i <= 0) return ''; const p = v.levels[i - 1]; return P.stars[p] > 0 || P.plays[p] >= T.kindness ? '' : `Earn a star at ${byId[p].name}`; };
 const slotsAt = n => { let s = 0; for (const [a, c] of T.slots) if (n >= a) s = c; return s; };
 const points = () => totalStars() * T.rankPts.star + Object.keys(P.mastery).reduce((n, k) => n + P.mastery[k].rank, 0) * T.rankPts.mastery + Object.keys(P.achievements).length * T.rankPts.achievement;
 const chefRank = () => { const pt = points(); let i = 0; RANKS.forEach((r, k) => { if (pt >= r.at) i = k; }); const r = RANKS[i], n = RANKS[i + 1] || null; return { i, name: r.name, jp: r.jp, points: pt, at: r.at, next: n, p: n ? (pt - r.at) / (n.at - r.at) : 1 }; };
 
 /* mastery ranks */
-const steps = id => TF.routines[id] ? T.masteryFood : T.masteryTrick;
+const steps = id => id === 'spin' ? T.masteryTrick.map(q => [q[0], 0]) : TF.routines[id] ? T.masteryFood : T.masteryTrick;      // the spin never misses and is never perfect: landing it is enough
 const rankOf = (id, m) => { let r = 0; steps(id).forEach((s, i) => { if (r === i && m.count >= s[0] && m.perfects >= s[1]) r = i + 1; }); return r; };
-const masteryOf = id => { const m = P.mastery[id] || { count: 0, perfects: 0, streak: 0, rank: 0 }, n = steps(id)[m.rank]; return { id, name: nameOf(id), count: m.count, perfects: m.perfects, streak: m.streak, rank: m.rank, rankName: RANK_NAMES[m.rank], next: n ? { count: n[0], perfects: n[1] } : null, p: n ? (C(m.count / n[0]) + C(m.perfects / n[1])) / 2 : 1 }; };
+const masteryOf = id => { const m = P.mastery[id] || { count: 0, perfects: 0, streak: 0, rank: 0 }, n = steps(id)[m.rank]; return { id, name: nameOf(id), count: m.count, perfects: m.perfects, streak: m.streak, rank: m.rank, rankName: RANK_NAMES[m.rank], next: n ? { count: n[0], perfects: n[1] } : null, p: !n ? 1 : n[1] ? (C(m.count / n[0]) + C(m.perfects / n[1])) / 2 : C(m.count / n[0]) }; };
 
 /* =========================== generated tables: daily, attack, endless, demo =========================== */
 const dateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -411,9 +413,9 @@ const career = TF.career = { tune: T, venues: VENUES, levels: LEVELS, ranks: RAN
   suggested: () => LEVELS.find(l => !lockReason(l.id) && !P.stars[l.id]) || LEVELS.filter(l => !lockReason(l.id) && P.stars[l.id] < 3).sort((a, b) => P.stars[a.id] - P.stars[b.id] || (P.plays[a.id] || 0) - (P.plays[b.id] || 0) || a.n - b.n)[0] || LEVELS[0],
   start(id, extra) { const l = level(id), o = Object.assign({ kind: l.id === 'attack' ? 'attack' : 'shift' }, l.seed ? { seed: l.seed } : {}, extra || {}); return TF.play(l, o); },
   demoLevel, attackLevel, daily, endlessLevel, dateStr,
-  owned: () => P.owned.slice(),
+  owned: () => P.owned.slice(), loan,
   /* null = no restriction */
-  activeTricks: (kind, lv) => TF.simming || ['training', 'tutorial', 'demo'].includes(kind) || (lv && lv.id === 'test') ? null : kind === 'attack' ? P.owned.slice() : ['flip'].concat(P.setList.slice(0, slotsAt(totalStars()))),
+  activeTricks: (kind, lv) => TF.simming || ['training', 'tutorial', 'demo'].includes(kind) || (lv && lv.id === 'test') ? null : kind === 'attack' ? P.owned.concat(loan()) : ['flip'].concat(P.setList.slice(0, slotsAt(totalStars()))),
   canBuy, buyTrick, buyCosmetic, buy: id => cosmetic(id) ? buyCosmetic(id) : buyTrick(id), isOwned, costOf, equip, equipped: () => Object.assign({}, P.cosmetics.equipped),
   preview: id => { const c = id && cosmetic(id); applyStyle(c ? { [c.slot]: id } : null); },
   toggleSet, inSet: id => id === 'flip' || P.setList.includes(id), slots: () => slotsAt(totalStars()), nextSlot: () => { const n = totalStars(), q = T.slots.find(s => s[0] > n); return q ? { stars: q[0], slots: q[1] } : null; },

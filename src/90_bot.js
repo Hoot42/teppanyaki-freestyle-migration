@@ -19,7 +19,7 @@ const B = TF.bot = { on: false, skill: .9, queue: [], rng: TF.rng(7), t: 0, thin
   start(skill = .9, policy = {}, seed = 7) { B.on = true; B.skill = skill; B.queue = []; B.rng = TF.rng(seed); B.t = 0; B.off = null; B.offT = 0; B.think = .4; B.beats = 0; B.policy = Object.assign({ tricks: true, cook: true, second: true, kiai: true, dishes: skill > .7 ? 3 : 2, only: null }, policy); }, stop() { B.on = false; B.queue = []; if (I.down) { I.down = false; } },
   update(dt) { if (!B.on || !G.S || G.paused) return; B.t += dt; for (const q of B.queue.slice()) if (B.t >= q[0]) { B.queue.splice(B.queue.indexOf(q), 1); q[1](); } const S = G.S, P = B.policy; if (S.phase === 'over') return;
     const rdy = G.dishes.filter(d => d.phase === 'burnt' || (d.phase === 'cook' && ['ready', 'late'].includes(G.cookState(d).ph)));
-    if (P.kiai && S.kiai >= 100 && B.skill > .5 && B.rng() < dt) I.cmd('kiai');
+    if (P.kiai && S.kiai >= 100 && B.skill > .5 && TF.chef.cine.view !== 'preview' && B.rng() < dt) I.cmd('kiai');
     if (G.focus) { if (G.focus.v) G.focus.v.bot(B, dt); if (P.second && rdy.length && B.rng() < dt * B.skill * 1.8 && rdy.some(d => G.cookState(d).ph !== 'ready' || G.cookState(d).p > .12)) I.cmd('second'); B.think = Math.max(B.think, B.t + B.lag); return; }
     if (B.queue.length) return;
     if (P.cook && rdy.length) { const d = rdy[0]; B.goto([d.x, .06, d.z], dt); if (B.near([d.x, d.z], .1) && B.t > B.think) { B.think = B.t + .35 + B.lag; if (d.phase !== 'burnt' && B.skill > .6 && B.rng() < .35) { I.cmd('up'); } else B.click(); } return; }
