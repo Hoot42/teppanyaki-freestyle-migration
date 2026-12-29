@@ -302,6 +302,7 @@ TF.initGL = canvas => { cv = canvas; gl = cv.getContext('webgl2', { antialias: f
     const wait = () => { if (gl.isContextLost()) return; if (TF.warm() < 1) return setTimeout(wait, 16); R.lost = false; TF.emit('glback'); }; wait(); }); return true; };
 const setupGL = () => { gl.useProgram(null);
   half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); R.aniso = gl.getExtension('EXT_texture_filter_anisotropic'); R.par = gl.getExtension('KHR_parallel_shader_compile'); { const sm = f => { const a = gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES); return a && a.length ? a[0] : 0; }; R.maxS = Math.min(sm(HF()), sm(gl.DEPTH_COMPONENT24)); }
+  { const d = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''), m = /^ANGLE \([^,]+, (.+?)(?: \(0x| Direct3D| OpenGL| vs_|,|\)$)/.exec(n); R.gpu = (m ? m[1] : n).slice(0, 60); R.soft = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(n); }
   R.white = mkTex(1, 1, gl.RGBA8, 0, 0, gl.NEAREST); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
   R.pd = ready(compile(QV, DOWN, 'down')); R.pu = ready(compile(QV, UP, 'up')); R.pf = ready(compile(QV, FIN, 'final')); R.pm = ready(compile(MV, MF, 'marks')); R.pp = ready(compile(PV, PF, 'parts')); R.pt = ready(compile(TV, TFr, 'trail'));
   R.shS = 1024; R.shT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, R.shT); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, R.shS, R.shS); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); R.shF = fbo(null, R.shT); gl.drawBuffers([gl.NONE]);
@@ -310,12 +311,15 @@ const setupGL = () => { gl.useProgram(null);
 
 /* the rungs of the picture, best first. s = scene pixels against the best (1.6 per CSS pixel, or the screen's own pixels if it has fewer), big/small = lamps per object, rd = reflection size 1/rd, rl = lamps in the reflection, dof = background blur, ms = edge smoothing samples. The last one is the floor: still sharp */
 const LAD = R.ladder = [{ s: 1, big: 8, small: 5, rd: 2, rl: 3, dof: 1, ms: 4 }, { s: .9, big: 8, small: 4, rd: 2, rl: 3, dof: 1, ms: 4 }, { s: .8, big: 6, small: 4, rd: 3, rl: 3, dof: 1, ms: 4 }, { s: .72, big: 6, small: 3, rd: 3, rl: 2, dof: 1, ms: 4 }, { s: .64, big: 5, small: 3, rd: 3, rl: 2, dof: 1, ms: 4 }];
+/* One step above the best, for small dense screens: 2 scene pixels per CSS pixel, never more than 1.9 million. Automatic quality takes it only when the GPU clock proves plenty of room; "High" takes it at once. Rung -1 */
+const LUX = Object.assign({}, LAD[0]);
 /* measured price of every rung against rung 0: dense screens (the canvas itself has 2 px per CSS px), ordinary monitors */
-const COST = () => (window.devicePixelRatio || 1) >= 1.5 ? [1, .89, .76, .68, .6] : [1, .89, .73, .65, .57];
-R.rung = 0; R.q = LAD[0];
+const COST = () => R.extra ? [1, .55, .49, .42, .37, .33] /* the first jump really costs .7; written dearer on purpose, so a phone keeps a third of its GPU free and stays cool */ : (window.devicePixelRatio || 1) >= 1.5 ? [1, .89, .76, .68, .6] : [1, .89, .73, .65, .57];
+R.rung = 0; R.extra = 0; R.q = LAD[0];
 /* call on resize; also applies quality */
-R.resize = (cssW, cssH) => { const o = TF.opt.quality, dpr = Math.max(1, window.devicePixelRatio || 1); R.q = LAD[o === 'high' ? 0 : o === 'medium' ? 2 : o === 'low' ? LAD.length - 1 : R.rung]; R.level = o === 'low' ? 0 : 2;
+R.resize = (cssW, cssH) => { const o = TF.opt.quality, dpr = Math.max(1, window.devicePixelRatio || 1); R.level = o === 'low' ? 0 : 2;
   let px = Math.min(1.6, dpr); px *= Math.min(1, Math.sqrt(3.7e6 / (cssW * cssH * px * px)));   /* never more than 2560x1440 pixels of scene, whatever the monitor */
+  LUX.s = Math.max(1, Math.min(dpr, 2, Math.sqrt(1.9e6 / (cssW * cssH))) / px); const i = o === 'high' ? (LUX.s > 1.1 ? -1 : 0) : o === 'medium' ? 2 : o === 'low' ? LAD.length - 1 : R.rung; R.q = i < 0 ? LUX : LAD[i]; R.now = i;
   const c = Math.min(dpr, 2, px * 1.5), cw = Math.max(16, Math.round(cssW * c)), ch = Math.max(16, Math.round(cssH * c)), w = Math.max(16, Math.round(cssW * px * R.q.s)), h = Math.max(16, Math.round(cssH * px * R.q.s)); R.w = cssW; R.h = cssH; R.px0 = px;
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } if (w !== R.pw || h !== R.ph || !T || T.q !== R.q) { R.pw = w; R.ph = h; targets(); } };
 
@@ -323,6 +327,7 @@ R.resize = (cssW, cssH) => { const o = TF.opt.quality, dpr = Math.max(1, window.
 
    const Q = AutoQuality({ cost: [1, .86, .74, .67, .57, .54], set: (rung, steady30, why) => {...} });
    cost[i]        price of rung i against rung 0 (0 = best picture, last = the sharp floor)
+   lux            the first rung is an extra: only with proof from the GPU clock that a 60 fps frame has room for it
    Q.tick(dt, on) once per requestAnimationFrame. dt = ms since the last callback (rAF timestamps). Returns true when this callback should draw. on = false in menus and while paused
    Q.done(ms)     after a drawn frame: main-thread time of the frame
    Q.gpu(ms)      optional: from "all commands sent" to "GPU finished" (fenceSync), a few times a second. Without it everything still works, it only has to try things out
@@ -366,7 +371,7 @@ const AutoQuality = o => {
     bad = 0; watch = false; if (up && T - up.t > 9000) up = null;
     if (late < .08 || idle) good += w; else good = Math.max(0, good - w);
     if (pace === 2 && cad < 25 && good > 12e3 && (T > back60 || (g && !other)) && (!g || (fits(last, .75 * GOAL) && c < .6 * GOAL) || (T > back60 && good > BL && c < .6 * GOAL))) { watch = true; sure = T; r30 = r; return to(g ? best(.85 * GOAL) : last, 1, 'try 60 again'); }
-    if (r > 0 && good > (g ? 5e3 : 10e3)) { let i = r - 1; const blind = good > BL; if (T < tryAt[i] || (!blind && !fits(i, .88 * lim))) return; while (g && !blind && i > 0 && T > tryAt[i - 1] && fits(i - 1, .85 * lim)) i--; up = { from: r, to: i, t: T, late, mean }; to(i, pace, 'room to spare: up'); }
+    if (r > 0 && good > (g ? 5e3 : 10e3)) { let i = r - 1; const blind = good > BL; const top = o.lux && !i; if (T < tryAt[i] || (top ? !g || !fits(0, .88 * GOAL) : !blind && !fits(i, .88 * lim))) return; while (g && !blind && i > 0 && T > tryAt[i - 1] && fits(i - 1, .85 * (o.lux && i === 1 ? GOAL : lim))) i--; up = { from: r, to: i, t: T, late, mean }; to(i, pace, 'room to spare: up'); }
   };
 
   const Q = {
@@ -385,12 +390,12 @@ const AutoQuality = o => {
 /* automatic quality: Q decides, this part measures. R.tick once per callback of the browser (says whether to draw), R.tock after a drawn frame */
 let Q = null, fen = null, fT = 0, fN = 0; const mc = new MessageChannel(), auto = () => TF.opt.quality === 'auto' && !R.noGovern && !TF.capture;
 mc.port1.onmessage = () => { if (!fen) return; if (gl.getSyncParameter(fen, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(fen); fen = null; Q.gpu(performance.now() - fT); } else if (performance.now() - fT > 500) { gl.deleteSync(fen); fen = null; } else mc.port2.postMessage(0); };
-R.autoStart = start => { Q = R.Q = AutoQuality({ cost: COST(), start, trace: e => { R.auto = e; }, free: !matchMedia('(pointer:coarse)').matches, set: (i, s30, why) => { R.rung = i; R.resize(R.w, R.h); TF.emit('quality', { rung: i, steady30: s30, why }); } }); R.rung = start; R.resize(R.w, R.h); Q.check(); };
+R.autoStart = start => { R.extra = LUX.s > 1.1 ? 1 : 0; const e = R.extra; Q = R.Q = AutoQuality({ cost: COST(), start: start + e, lux: !!e, trace: e => { R.auto = e; }, free: !matchMedia('(pointer:coarse)').matches, set: (i, s30, why) => { R.rung = i - e; R.resize(R.w, R.h); TF.emit('quality', { rung: i - e, steady30: s30, why }); } }); R.rung = start; R.resize(R.w, R.h); Q.check(); };
 R.tick = (dt, on) => Q && auto() ? Q.tick(dt, on) : true;
 R.tock = ms => { if (!Q || !auto()) return; Q.done(ms); if (!fen && fN++ % 12 === 0) { fen = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); fT = performance.now(); mc.port2.postMessage(0); } };
 R.check = () => { if (Q) Q.check(); };
 /* behind the loading screen: time a few finished frames, begin on a rung that is not hopeless (25 ms: a sleepy GPU gets the benefit of the doubt, Q does the rest) */
-R.bench = draw => { const b = new Uint8Array(4), one = () => { const a = performance.now(); draw(); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return performance.now() - a; }; one(); let ms = one(); if (ms < 100) ms = Math.min(ms, one(), one()); const c = COST(); let i = 0; while (i < c.length - 1 && ms * c[i] > 25) i++; R.benchMs = ms; const d = gl.getExtension('WEBGL_debug_renderer_info'); R.soft = /swiftshader|llvmpipe|basic render|software/i.test(d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : ''); return i; };
+R.bench = draw => { const b = new Uint8Array(4), one = () => { const a = performance.now(); draw(); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return performance.now() - a; }; one(); let ms = one(); if (ms < 100) ms = Math.min(ms, one(), one()); const c = COST(); let i = 0; while (i < c.length - 1 && ms * c[i] > 25) i++; R.benchMs = ms; return i; };
 
 
 const I4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);

@@ -34,7 +34,7 @@ TF.err = (e, where) => { const m = where + ': ' + (e && e.stack || e); if (TF.er
    update(dt, S)        fixed game step (1/120 s of game time), only while a shift runs
    frame(dt)            once per drawn frame in real seconds, in every mode (also title)
    shiftEnd(S, result)  */
-TF.mods = [];
+TF.mods = []; TF.dt = 1 / 120;   /* length of the current rule step, s */
 TF.mod = m => { TF.mods.push(m); return m; };
 TF.hook = (name, a, b) => { for (const m of TF.mods) if (m[name]) { try { m[name](a, b); } catch (e) { TF.err(e, (m.name || '?') + '.' + name); } } };
 
