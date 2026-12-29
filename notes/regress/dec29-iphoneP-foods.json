@@ -1,0 +1,13 @@
+{"egg":{"tips":26.02,"plates":5,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":32,"best":1,"kiai":1,"fin":true,"err":[]},
+"onion":{"tips":28.54,"plates":5,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":54,"best":1,"kiai":2,"fin":true,"err":[]},
+"shrimp":{"tips":28.82,"plates":6,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":27,"best":1,"kiai":1,"fin":true,"err":[]},
+"steak":{"tips":28.98,"plates":4,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":23,"best":1,"kiai":1,"fin":true,"err":[]},
+"rice":{"tips":28.07,"plates":4,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":26,"best":1,"kiai":1,"fin":true,"err":[]},
+"noodles":{"tips":29.99,"plates":4,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":26,"best":1,"kiai":2,"fin":true,"err":[]},
+"gyoza":{"tips":28.43,"plates":5,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":34,"best":1,"kiai":1,"fin":true,"err":[]},
+"scallop":{"tips":26.82,"plates":6,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":44,"best":1,"kiai":1,"fin":true,"err":[]},
+"zucchini":{"tips":25.43,"plates":6,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":22,"best":1,"kiai":1,"fin":true,"err":[]},
+"lobster":{"tips":30.88,"plates":4,"stars":2,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":31,"best":1,"kiai":1,"fin":true,"err":[]},
+"flambe":{"tips":44.26,"plates":20,"stars":3,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":116,"best":1,"kiai":1,"fin":false,"err":[]},
+"crepe":{"tips":41.38,"plates":16,"stars":3,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":92,"best":1,"kiai":2,"fin":false,"err":[]},
+"mochi":{"tips":43.44,"plates":15,"stars":3,"landed":0,"missed":0,"burnt":0,"over":0,"perfects":127,"best":1,"kiai":2,"fin":false,"err":[]}}
