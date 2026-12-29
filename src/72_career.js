@@ -283,7 +283,7 @@ const chefRank = () => { const pt = points(); let i = 0; RANKS.forEach((r, k) =>
 /* mastery ranks */
 const steps = id => id === 'spin' ? T.masteryTrick.map(q => [q[0], 0]) : TF.routines[id] ? T.masteryFood : T.masteryTrick;      // the spin never misses and is never perfect: landing it is enough
 const rankOf = (id, m) => { let r = 0; steps(id).forEach((s, i) => { if (r === i && m.count >= s[0] && m.perfects >= s[1]) r = i + 1; }); return r; };
-const masteryOf = id => { const m = P.mastery[id] || { count: 0, perfects: 0, streak: 0, rank: 0 }, n = steps(id)[m.rank]; return { id, name: nameOf(id), count: m.count, perfects: m.perfects, streak: m.streak, rank: m.rank, rankName: RANK_NAMES[m.rank], next: n ? { count: n[0], perfects: n[1] } : null, p: !n ? 1 : n[1] ? (C(m.count / n[0]) + C(m.perfects / n[1])) / 2 : C(m.count / n[0]) }; };
+const masteryOf = id => { const m = P.mastery[id] || { count: 0, perfects: 0, streak: 0, rank: 0 }, k = Math.max(m.rank, rankOf(id, m)) /* an old save can hold more than its medal */, n = steps(id)[k]; return { id, name: nameOf(id), count: m.count, perfects: m.perfects, streak: m.streak, rank: k, rankName: RANK_NAMES[k], next: n ? { count: n[0], perfects: n[1] } : null, p: !n ? 1 : n[1] ? (C(m.count / n[0]) + C(m.perfects / n[1])) / 2 : C(m.count / n[0]) }; };
 
 /* =========================== generated tables: daily, attack, endless, demo =========================== */
 const dateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
